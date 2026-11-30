@@ -24,12 +24,22 @@ test('transfer queue counts groups, seats and excludes canceled/archived request
 });
 test('driver rename keeps ID, capacity, existing group allocation and uses new contact details',()=>{
  const driver=driverIdentity({driver_id:'ota',name:'New name',license_plate:'UPDATED',contact:'+244 555'});
- assert.deepEqual(driver,{id:'ota',name:'New name',licensePlate:'UPDATED',contact:'+244 555',capacity:6});
+ assert.deepEqual(driver,{id:'ota',name:'New name',licensePlate:'UPDATED',contact:'+244 555',capacity:10});
  const trip=makeTrip('a'),key=transferSlot(trip,'arrival').key;
  const plan=buildTransferPlan([trip],{period:'all',today,drivers:[driver],allocations:{[key]:{driverIds:['ota'],revision:1}}});
  const group=plan.days.flatMap(d=>d.groups).find(g=>g.key===key);
  assert.equal(group.unseated,0);assert.equal(group.drivers[0].name,'New name');
  assert.equal(driverIdentity({name:'Jos'}).id,'jos');
+});
+test('Otavio vehicle seats 10 passengers and flags an eleventh as unseated',()=>{
+ const trips=Array.from({length:11},(_,i)=>makeTrip('passenger-'+i));
+ const key=transferSlot(trips[0],'arrival').key;
+ const plan=buildTransferPlan(trips,{direction:'arrival',period:'all',today,allocations:{[key]:{driverIds:['ota'],revision:1}}});
+ const group=plan.days.flatMap(d=>d.groups).find(g=>g.key===key);
+ assert.equal(DRIVERS.find(d=>d.id==='ota').capacity,10);
+ assert.equal(group.drivers[0].capacity,10);
+ assert.equal(group.drivers[0].passengers.length,10);
+ assert.equal(group.unseated,1);
 });
 test('missing driver references are not presented as a valid empty transfer queue',()=>{
  const data=buildAdminDashboard({...base,trips:[makeTrip('a')],drivers:undefined,transferTrips:[makeTrip('a')]});
