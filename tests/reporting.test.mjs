@@ -31,6 +31,7 @@ test('Excel round trip keeps permissions, text identifiers and separate weekday 
   assert.equal(book.getWorksheet('Schedule data').rowCount,3);
   assert.equal(book.getWorksheet('Days in country').getCell('M2').value,4);
   assert.equal(book.getWorksheet('Hotel and flights').getCell('H2').value,'000123');
+  assert.equal(book.getWorksheet('Hotel and flights').getCell('V1').value,'Confirmation requested to hotel');
   assert.equal(book.getWorksheet('Transfers').rowCount,3);
   assert.equal(!!book.getWorksheet('Logs'),true);
   assert.equal(!!book.getWorksheet('Users and access'),true);
