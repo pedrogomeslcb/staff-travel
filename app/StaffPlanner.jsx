@@ -208,7 +208,7 @@ export default function StaffPlanner({mode='demo',initialUser=null,loginName='',
         repo.audit(user,{all:true}),
         import('../lib/export-workbook.mjs'),
       ]);
-      await module.downloadWorkbook(snapshot,{database:db,events,year:month.getFullYear(),drivers:references?.drivers});
+      await module.downloadWorkbook(snapshot,{database:db,events,year:month.getFullYear(),month:month.getMonth()+1,drivers:references?.drivers});
     });
   }
   function change(key,value) {setTrip(p=>changeTrip(p,key,value,references?.flights));}
