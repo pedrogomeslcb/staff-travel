@@ -1,5 +1,6 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import Dialog from './Dialog';
+import {Eye,EyeOff} from 'lucide-react';
 import {accountTypeOf,accountLabel} from '../lib/account-types.mjs';
 
 const input='mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm';
@@ -26,7 +27,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
     try {
       const [profiles,memberships]=await Promise.all([
         client.from('staff_profiles')
-          .select('user_id,username,display_name,role,is_primary_admin,department,is_freelancer,admin_requested')
+          .select('user_id,username,display_name,role,is_primary_admin,department,is_freelancer,admin_requested,schedule_hidden')
           .order('display_name',{ascending:true}),
         client.from('staff_ihg_memberships').select('user_id,membership'),
       ]);
@@ -85,6 +86,17 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
     setNotice(message);
     await refresh();
     if(onChange)await onChange();
+  }
+
+  async function toggleVisibility(person){
+    if(busy||person.is_primary_admin)return;
+    setBusy(true);setError('');setNotice('');
+    const hidden=!person.schedule_hidden;
+    try{
+      await adminAction('set_schedule_visibility',person.user_id,{hidden});
+      await finish(personName(person)+(hidden?' hidden from Schedule.':' shown in Schedule.'));
+    }catch(err){setError(err.message||'Could not update visibility.');}
+    finally{setBusy(false);}
   }
 
   async function save(event){
@@ -184,9 +196,10 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
           {['Full name','Username','Department','Role','IHG membership','Actions'].map(label=>
             <th key={label} className="whitespace-nowrap border-b px-4 py-3">{label}</th>)}
         </tr></thead>
-        <tbody className="divide-y">{users.map(person=><tr key={person.user_id}>
+        <tbody className="divide-y">{users.map(person=><tr key={person.user_id} className={person.schedule_hidden||person.is_primary_admin?'bg-slate-100 text-slate-500 [&>th]:opacity-60 [&>td:not(:last-child)]:opacity-60':''}>
           <th className="whitespace-nowrap px-4 py-3 font-medium">
             {personName(person)}
+            {person.schedule_hidden&&<span className="ml-2 text-xs font-normal">(Hidden)</span>}
             {person.user_id===currentUser?.id&&<span className="ml-2 text-xs text-slate-400">(You)</span>}
           </th>
           <td className="px-4 py-3">{person.username?.toUpperCase()||'—'}</td>
@@ -204,8 +217,16 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
           </td>
           <td className="px-4 py-3">{person.ihgMembership||'Not linked'}</td>
           <td className="px-4 py-3">
-            <button type="button" className={button} disabled={busy}
-              onClick={()=>open(person)}>Edit user</button>
+            <div className="flex items-center gap-2">
+              <button type="button" className={button+' inline-flex items-center justify-center'} disabled={busy||person.is_primary_admin}
+                aria-label={(person.schedule_hidden?'Show ':'Hide ')+personName(person)+' in Schedule'}
+                title={person.is_primary_admin?'Primary admin is always hidden':person.schedule_hidden?'Show in Schedule':'Hide from Schedule'}
+                onClick={()=>toggleVisibility(person)}>
+                {person.schedule_hidden||person.is_primary_admin?<EyeOff size={17} aria-hidden="true"/>:<Eye size={17} aria-hidden="true"/>}
+              </button>
+              <button type="button" className={button} disabled={busy}
+                onClick={()=>open(person)}>Edit user</button>
+            </div>
           </td>
         </tr>)}</tbody>
       </table>

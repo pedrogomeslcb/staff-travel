@@ -151,6 +151,7 @@ export default function AdminDashboard({user,repo,trips,people,schedule,presence
       <button type="button" disabled={busy||reloading||!ready} onClick={refresh} className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"><RefreshCw size={15} aria-hidden="true"/>{reloading?'Refreshing…':'Refresh'}</button>
     </header>
     {!ready?<p role="status" className="text-sm text-slate-600">Loading workspace…</p>:<>
+      {people.some(person=>person.scheduleHidden)&&<section className="rounded-xl border bg-white p-4"><h3 className="text-sm font-semibold text-slate-700">Hidden from Schedule</h3><ul className="mt-2 flex flex-wrap gap-2">{people.filter(person=>person.scheduleHidden).map(person=><li key={person.id} className="rounded-lg border bg-slate-100 px-3 py-2 text-sm text-slate-500">{person.name}</li>)}</ul></section>}
       <TodayOperations data={data} scheduleReady={scheduleReady} onHotel={onHotel} onTransfer={onTransfer} onSchedule={onSchedule}/>
       <ActionQueue data={data} today={today} onHotel={onHotel} onTransfer={onTransfer}/>
       <ActivitySummary events={events} loading={loading} error={logError} today={today} onLogs={onLogs}/>

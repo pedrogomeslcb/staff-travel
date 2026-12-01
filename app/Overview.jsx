@@ -30,7 +30,7 @@ export default function Overview({user,people,trips,countryTrips,countryLimited,
   const past=mine.filter(t=>!upcoming.includes(t)).reverse();
   const total=countryYearBreakdown(mine,user.id,year,today);
   const scheduleLabel=isWeekend(today)?'Weekend':SCHEDULE_CATEGORIES.find(c=>c[0]===resolveScheduleDay(schedule,presence,user.id,today)?.status)?.[1]||OFF_PROJECT_LABEL;
-  const onsite=people.filter(p=>!p.deletedAt&&!p.isPrimaryAdmin&&['onsite','onsite-half'].includes(resolveScheduleDay(schedule,presence,p.id,today)?.status));
+  const onsite=people.filter(p=>!p.deletedAt&&!p.isPrimaryAdmin&&!p.scheduleHidden&&['onsite','onsite-half'].includes(resolveScheduleDay(schedule,presence,p.id,today)?.status));
   const groups=useMemo(()=>buildTransferPlan(transferTrips,{period:'all',allocations,drivers:drivers??[]}).days.flatMap(d=>d.groups),[transferTrips,allocations,drivers]);
   const copy=async value=>{try{await navigator.clipboard.writeText(value);setCopied('Confirmation number copied.');}catch{setCopied('Could not copy. Select the confirmation number to copy manually.');}};
   const tripCard=t=><article key={t.id} className="rounded-xl border bg-white p-4 space-y-3">

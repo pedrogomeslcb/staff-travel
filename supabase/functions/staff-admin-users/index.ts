@@ -79,6 +79,13 @@ Deno.serve(async request=>{
       if(error)throw error;
       return reply(200,{ok:true});
     }
+    if(action==='set_schedule_visibility'){
+      if(typeof body.hidden!=='boolean')return reply(400,{error:'Invalid schedule visibility.'});
+      const {error}=await admin.from('staff_profiles')
+        .update({schedule_hidden:body.hidden}).eq('user_id',targetId);
+      if(error)throw error;
+      return reply(200,{ok:true});
+    }
     if(action==='set_department'){
       const value=body.department;
       const department=value===''||value===null?null:value;

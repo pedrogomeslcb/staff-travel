@@ -1,6 +1,6 @@
 -- Staff & Travel: read-only team directory for Schedule.
 -- Run once in Supabase > SQL Editor, after the staff_profiles table exists.
--- Users and admins can see everyone except the protected Primary Admin.
+-- Users and admins see visible staff except the protected Primary Admin.
 -- Existing RLS protections for full profiles and IHG memberships remain unchanged.
 
 create or replace function public.staff_schedule_directory()
@@ -35,6 +35,7 @@ begin
          p.department
   from public.staff_profiles p
   where p.is_primary_admin = false
+    and not p.schedule_hidden
     and p.role in ('user','admin')
   order by p.display_name nulls last, p.username;
 end;

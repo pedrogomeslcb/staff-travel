@@ -49,7 +49,7 @@ export default function SupabaseGate() {
     const {data:{user},error:authError}=await supabase.auth.getUser();
     if(authError||!user){setIdentity(null);return;}
     const {data:profile,error:profileError}=await supabase.from('staff_profiles')
-      .select('role,display_name,is_primary_admin,username,is_freelancer,admin_requested').eq('user_id',user.id).maybeSingle();
+      .select('role,display_name,is_primary_admin,username,is_freelancer,admin_requested,schedule_hidden').eq('user_id',user.id).maybeSingle();
     if(profileError){setIdentity(null);setError('Could not check account permissions: '+profileError.message);return;}
     if(!profile||!['admin','user'].includes(profile.role)){
       setIdentity(null);
@@ -63,6 +63,7 @@ export default function SupabaseGate() {
       role:profile.role,
       isFreelancer:profile.is_freelancer===true,
       adminRequested:profile.admin_requested===true,
+      scheduleHidden:profile.schedule_hidden===true,
       isPrimaryAdmin:profile.is_primary_admin===true,
       username:profile.username?.toUpperCase()||null,
     });
@@ -129,7 +130,7 @@ export default function SupabaseGate() {
     as GitHub Actions repository variables, then rerun the publish workflow.
   </div>;
   if(identity===undefined)return <div className="p-8 text-center text-sm">Checking account permissions…</div>;
-  if(identity)return <StaffPlanner key={identity.id+'-'+identity.role+'-'+identity.isPrimaryAdmin+'-'+identity.isFreelancer+'-'+identity.adminRequested+'-'+identity.name} mode="supabase"
+  if(identity)return <StaffPlanner key={identity.id+'-'+identity.role+'-'+identity.isPrimaryAdmin+'-'+identity.isFreelancer+'-'+identity.adminRequested+'-'+identity.scheduleHidden+'-'+identity.name} mode="supabase"
     initialUser={identity} loginName={identity.name} supabaseClient={supabase} onSupabaseSignOut={signOut}/>;
   return <main className="flex min-h-screen items-center justify-center bg-slate-50 p-5">
     <div className="w-full max-w-md space-y-4 rounded-2xl border bg-white p-7 shadow-sm">
