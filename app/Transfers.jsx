@@ -128,14 +128,14 @@ export default function Transfers({trips,allocations,drivers=DRIVERS,user,busy,o
   }
   return <div className="space-y-4">
     {focusKey&&user.role==='admin'&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white px-4 py-3 text-sm"><span>Transfer selected from the Admin dashboard</span><div className="flex gap-3"><button type="button" className="text-blue-700" onClick={onBackToAdmin}>Back to dashboard</button><button type="button" className="text-blue-700" onClick={onClearFocus}>Show all transfers</button></div></div>}
-    <section className="space-y-3 rounded-xl border bg-white p-4" aria-label="Transfer plan overview">
-      <div><h2 className="text-base font-semibold text-slate-900">Transfer plan</h2><p className="mt-1 text-xs text-slate-500">{focusKey?'Selected transfer':period==='upcoming'?'Upcoming':'All dates'}</p></div>
+    <section className="space-y-3 rounded-xl border bg-white p-4" aria-label={isAdmin?'Transfer plan overview':'Transfer filters'}>
+      {isAdmin&&<><div><h2 className="text-base font-semibold text-slate-900">Transfer plan</h2><p className="mt-1 text-xs text-slate-500">{focusKey?'Selected transfer':period==='upcoming'?'Upcoming':'All dates'}</p></div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
         <Metric icon={CalendarDays} label="Transfer days" value={overview.days}/>
         <Metric icon={Car} label="Active groups" value={overview.active}/>
         <Metric icon={Users} label="People to transport" value={plan.people}/>
         <Metric icon={AlertCircle} label="Groups needing attention" value={overview.attention} attention/>
-      </div>
+      </div></>}
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex rounded-md bg-slate-100 p-0.5" aria-label="Date range">
           {[['upcoming','Upcoming'],['all','All dates']].map(([value,label])=><button key={value} aria-pressed={period===value} className={'rounded px-2.5 py-1.5 text-xs font-medium '+(period===value?'bg-white text-blue-800 shadow-sm':'text-slate-600')} onClick={()=>{if(focusKey)onClearFocus();else setPeriod(value);}}>{label}</button>)}
