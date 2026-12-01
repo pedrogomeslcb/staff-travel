@@ -19,12 +19,16 @@ const fields={
 const outline='rounded-lg border px-3 py-2 text-sm text-blue-700 hover:bg-blue-50 disabled:opacity-50';
 const input='mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-800';
 
-export default function Database({database,shared,trips,onReferences,children}) {
-  const [section,setSection]=useState('flights'),[catalog,setCatalog]=useState(null);
+export function availableDatabaseSections(database,hasUsersAccess){
+  return sections.filter(([key])=>(key!=='access'||hasUsersAccess)&&!(key==='memberships'&&database.linkedMemberships===true&&hasUsersAccess));
+}
+export default function Database({database,shared,trips,onReferences,children,section='flights'}) {
+  const [catalog,setCatalog]=useState(null);
   const linked=database.linkedMemberships===true;
   // Supabase Users & access already manages IHG per user. Keep the legacy
   // membership tab only for workspaces without that account editor.
-  const visibleSections=sections.filter(([key])=>(key!=='access'||Boolean(children))&&!(key==='memberships'&&linked&&children));
+  const visibleSections=availableDatabaseSections(database,Boolean(children));
+  if(!visibleSections.some(([key])=>key===section))section=visibleSections[0][0];
   const [loading,setLoading]=useState(true),[loadError,setLoadError]=useState(''),[reload,setReload]=useState(0);
   const [editor,setEditor]=useState(null),[saving,setSaving]=useState(false),[saveError,setSaveError]=useState('');
   useEffect(()=>{
@@ -61,11 +65,6 @@ export default function Database({database,shared,trips,onReferences,children}) 
   const columns=(section==='memberships'&&linked?fields.membershipsLinked:fields[section])??[];
   const rows=[...(catalog?.[section]??[])].sort((a,b)=>String(a[columns[0]?.[0]]).localeCompare(String(b[columns[0]?.[0]]),'en-US',{numeric:true,sensitivity:'base'}));
   return <div className="space-y-4">
-    <nav aria-label="Database sections" className="flex flex-wrap gap-2">
-      {visibleSections.map(([value,text])=><button type="button" key={value} aria-current={section===value?'page':undefined}
-        className={'rounded-lg px-3 py-2 text-sm '+(section===value?'bg-slate-200 font-medium text-slate-900':'text-slate-600 hover:bg-slate-100')}
-        onClick={()=>setSection(value)}>{text}</button>)}
-    </nav>
     {section==='access'?children:<section className="overflow-hidden rounded-xl border bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div><h2 className="font-semibold text-slate-900">{label}</h2>
