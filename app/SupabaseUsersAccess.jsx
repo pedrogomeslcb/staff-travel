@@ -1,5 +1,6 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import Dialog from './Dialog';
+import {accountTypeOf,accountLabel} from '../lib/account-types.mjs';
 
 const input='mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm';
 const button='rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-blue-800 hover:bg-slate-50 disabled:opacity-40';
@@ -25,7 +26,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
     try {
       const [profiles,memberships]=await Promise.all([
         client.from('staff_profiles')
-          .select('user_id,username,display_name,role,is_primary_admin,department')
+          .select('user_id,username,display_name,role,is_primary_admin,department,is_freelancer,admin_requested')
           .order('display_name',{ascending:true}),
         client.from('staff_ihg_memberships').select('user_id,membership'),
       ]);
@@ -50,7 +51,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
       person,
       ihgMembership:person.ihgMembership||'',
       department:person.department||'',
-      role:person.role,
+      role:accountTypeOf(person),
       newPassword:'',
     });
     setError('');
@@ -94,7 +95,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
     const newPassword=editor.newPassword;
     const ihgChanged=ihgMembership!==(person.ihgMembership||'');
     const departmentChanged=editor.department!==(person.department||'');
-    const roleChanged=mayEditRole(person)&&editor.role!==person.role;
+    const roleChanged=mayEditRole(person)&&editor.role!==accountTypeOf(person);
     const passwordChanged=mayResetPassword(person)&&newPassword.length>0;
 
     if(ihgMembership.length>64){
@@ -197,7 +198,8 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
               :<span className="text-slate-400">Unassigned</span>}
           </td>
           <td className="px-4 py-3">
-            {person.role==='admin'?'Admin':'User'}
+            {accountLabel(person)}
+            {person.admin_requested&&<span className="ml-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">Admin approval pending</span>}
             {person.is_primary_admin&&<span className="ml-1 text-xs text-slate-500">(Primary)</span>}
           </td>
           <td className="px-4 py-3">{person.ihgMembership||'Not linked'}</td>
@@ -240,6 +242,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
               disabled={!mayEditRole(editor.person)} value={editor.role}
               onChange={e=>updateEditor('role',e.target.value)}>
               <option value="user">User</option>
+              <option value="freelancer">Freelancer</option>
               <option value="admin">Admin</option>
             </select>
           </label>

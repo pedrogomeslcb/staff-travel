@@ -53,7 +53,7 @@ Deno.serve(async request=>{
     if(!uuid.test(targetId))return reply(400,{error:'Invalid user identifier.'});
 
     const {data:target,error:targetError}=await admin.from('staff_profiles')
-      .select('user_id,role,is_primary_admin,display_name,username,staff_code')
+      .select('user_id,role,is_primary_admin,display_name,username,staff_code,admin_requested')
       .eq('user_id',targetId).maybeSingle();
     if(targetError||!target)return reply(404,{error:'User account not found.'});
     // Department is a descriptive tag, not a permission. It may also be set
@@ -97,13 +97,24 @@ Deno.serve(async request=>{
       if(error)throw error;
       return reply(200,{ok:true});
     }
+    if(action==='approve_admin'||action==='reject_admin'){
+      if(targetId===user.id)return reply(403,{error:'You cannot approve your own account.'});
+      if(target.role!=='user'||!target.admin_requested)return reply(409,{error:'This admin request is no longer pending.'});
+      const {data,error}=await admin.from('staff_profiles')
+        .update({role:action==='approve_admin'?'admin':'user',is_freelancer:false,admin_requested:false})
+        .eq('user_id',targetId).eq('role','user').eq('admin_requested',true)
+        .select('user_id').maybeSingle();
+      if(error)throw error;
+      if(!data)return reply(409,{error:'This admin request is no longer pending.'});
+      return reply(200,{ok:true});
+    }
     if(action==='set_role'){
       // All admins may promote or demote other accounts; nobody may alter
       // the primary admin or their own role. Access is checked server-side.
       if(targetId===user.id)return reply(403,{error:'You cannot change your own role.'});
-      if(!['admin','user'].includes(body.role))return reply(400,{error:'Invalid role.'});
+      if(!['admin','user','freelancer'].includes(body.role))return reply(400,{error:'Invalid role.'});
       const {error}=await admin.from('staff_profiles')
-        .update({role:body.role}).eq('user_id',targetId);
+        .update({role:body.role==='admin'?'admin':'user',is_freelancer:body.role==='freelancer',admin_requested:false}).eq('user_id',targetId);
       if(error)throw error;
       return reply(200,{ok:true});
     }

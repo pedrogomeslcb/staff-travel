@@ -31,6 +31,7 @@ export default function SupabaseGate() {
   const [identity,setIdentity]=useState(undefined);
   const [loginName,setLoginName]=useState('');
   const [view,setView]=useState('login');
+  const [accountType,setAccountType]=useState('user');
   const [fullName,setFullName]=useState('');
   const generatedUsername=usernameFromName(fullName);
   const [teamCode,setTeamCode]=useState('');
@@ -46,7 +47,7 @@ export default function SupabaseGate() {
     const {data:{user},error:authError}=await supabase.auth.getUser();
     if(authError||!user){setIdentity(null);return;}
     const {data:profile,error:profileError}=await supabase.from('staff_profiles')
-      .select('role,display_name,is_primary_admin,username').eq('user_id',user.id).maybeSingle();
+      .select('role,display_name,is_primary_admin,username,is_freelancer,admin_requested').eq('user_id',user.id).maybeSingle();
     if(profileError){setIdentity(null);setError('Could not check account permissions: '+profileError.message);return;}
     if(!profile||!['admin','user'].includes(profile.role)){
       setIdentity(null);
@@ -58,6 +59,8 @@ export default function SupabaseGate() {
       id:user.id,
       name:profile.display_name||profile.username||user.email?.split('@')[0]||'Staff',
       role:profile.role,
+      isFreelancer:profile.is_freelancer===true,
+      adminRequested:profile.admin_requested===true,
       isPrimaryAdmin:profile.is_primary_admin===true,
       username:profile.username?.toUpperCase()||null,
     });
@@ -97,11 +100,11 @@ export default function SupabaseGate() {
       const {data,error:signupError}=await supabase.auth.signUp({
         email:signInIdentifier(username),
         password,
-        options:{data:{full_name:fullName.trim(),team_access_code:teamCode.trim()}},
+        options:{data:{full_name:fullName.trim(),team_access_code:teamCode.trim(),requested_role:accountType}},
       });
       if(signupError)throw signupError;
       setLoginName(generatedUsername);
-      setPassword('');setConfirmPassword('');setTeamCode('');
+      setPassword('');setConfirmPassword('');setTeamCode('');setAccountType('user');
       if(!data.session){
         setNotice('Your account was created, but sign-in is not available yet. Contact a Staff Planner administrator.');
         setView('login');
@@ -124,7 +127,7 @@ export default function SupabaseGate() {
     as GitHub Actions repository variables, then rerun the publish workflow.
   </div>;
   if(identity===undefined)return <div className="p-8 text-center text-sm">Checking account permissions…</div>;
-  if(identity)return <StaffPlanner key={identity.id+'-'+identity.role+'-'+identity.isPrimaryAdmin+'-'+identity.name} mode="supabase"
+  if(identity)return <StaffPlanner key={identity.id+'-'+identity.role+'-'+identity.isPrimaryAdmin+'-'+identity.isFreelancer+'-'+identity.adminRequested+'-'+identity.name} mode="supabase"
     initialUser={identity} loginName={identity.name} supabaseClient={supabase} onSupabaseSignOut={signOut}/>;
   return <main className="flex min-h-screen items-center justify-center bg-slate-50 p-5">
     <div className="w-full max-w-md space-y-4 rounded-2xl border bg-white p-7 shadow-sm">
@@ -133,10 +136,10 @@ export default function SupabaseGate() {
         <button type="button" className={view==='login'?'rounded-md bg-white p-2 font-semibold shadow-sm':'p-2 text-slate-600'}
           onClick={()=>{setView('login');setError('');setNotice('');setPassword('');setConfirmPassword('');setShowPassword(false);}}>Sign in</button>
         <button type="button" className={view==='register'?'rounded-md bg-white p-2 font-semibold shadow-sm':'p-2 text-slate-600'}
-          onClick={()=>{setView('register');setError('');setNotice('');setPassword('');setConfirmPassword('');setShowPassword(false);}}>Create account</button>
+          onClick={()=>{setView('register');setAccountType('user');setError('');setNotice('');setPassword('');setConfirmPassword('');setShowPassword(false);}}>Create account</button>
       </div>
       <p className="text-sm text-slate-600">{view==='register'
-        ?'Register with the team access code. New accounts start as User.'
+        ?'Register with the team access code.'
         :'Use your username and password. Primary admin: email or username.'}</p>
       <form onSubmit={view==='register'?register:login} className="space-y-4">
         {view==='register'&&<>
@@ -144,6 +147,8 @@ export default function SupabaseGate() {
             autoComplete="name" className={input+' mt-1'} value={fullName}
             onChange={e=>setFullName(e.target.value)}/></label>
           {generatedUsername&&<p className="text-xs text-slate-600" aria-live="polite">Your username: <strong>{generatedUsername}</strong></p>}
+          <label className="block text-sm">Account type<select className={input+' mt-1'} value={accountType} onChange={e=>setAccountType(e.target.value)}><option value="user">User</option><option value="freelancer">Freelancer</option><option value="admin">Admin</option></select></label>
+          {accountType==='admin'&&<p role="status" className="text-xs text-slate-600">Your account will start as User until an existing administrator approves your request.</p>}
         </>}
         {view==='login'&&<label className="block text-sm">Username (or primary admin email)
           <input type="text" required autoComplete="username"
