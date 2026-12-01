@@ -14,6 +14,7 @@ export default function Dialog({title,onClose,children,wide=false}) {
     document.body.style.overflow='hidden';
     ref.current?.focus();
     function keydown(e) {
+      if(e.defaultPrevented)return;
       if (e.key==='Escape') {e.preventDefault();closeAction.current();}
       if (e.key==='Tab') {
         const items=[...ref.current.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]')].filter(el=>el.getClientRects().length);

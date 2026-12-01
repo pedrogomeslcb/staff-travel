@@ -2,7 +2,7 @@
 
 import React, {useState, useEffect, useMemo, useRef, useId} from 'react';
 import {ShieldCheck} from 'lucide-react';
-import {blank, pad, iso, parse, calendarAnchor, tripCalendarReference, display, maskDate, nightsBetween, toDraft, changeTrip, prepareRequest, updateScheduleEntries, SCHEDULE_CATEGORIES, canManageRequest, hotelNeedsCancellation} from '../lib/planner.mjs';
+import {blank, pad, iso, parse, calendarAnchor, tripCalendarReference, display, maskDate, nightsBetween, toDraft, changeTrip, prepareRequest, updateScheduleEntries, canManageRequest, hotelNeedsCancellation} from '../lib/planner.mjs';
 import {HotelReminderError} from '../lib/travel-audit.mjs';
 import {scheduleWeekdays} from '../lib/schedule-edit.mjs';
 import {localRepository, remoteRepository, KEYS} from '../lib/repository.mjs';
@@ -24,10 +24,10 @@ import TravelAudit from './TravelAudit';
 import AdminDashboard from './AdminDashboard';
 import Database,{availableDatabaseSections} from './Database';
 import AdminNavigation from './AdminNavigation';
+import ScheduleCategorySelect from './ScheduleCategorySelect';
 
 const input='w-full border border-slate-300 rounded-lg p-2.5 bg-white text-sm text-slate-800';
 const button='bg-blue-700 text-white rounded-lg px-4 py-2.5 text-sm hover:bg-blue-800 disabled:opacity-50';
-const categories=SCHEDULE_CATEGORIES;
 const hotelFilters=[
   ['active','Active'],['archived','Archived'],['requested','Requested'],['confirmed','Confirmed'],['unrequested','Awaiting request'],
   ['canceled','Canceled'],['notify','Hotel notification pending'],['all','All requests'],
@@ -501,12 +501,7 @@ export default function StaffPlanner({mode='demo',initialUser=null,loginName='',
         <DateField label="Start date" value={scheduleEdit.start} onChange={start=>setScheduleEdit(previous=>({...previous,start,end:previous.start===previous.end?start:previous.end}))}/>
         <DateField label="End date" value={scheduleEdit.end} onChange={end=>setScheduleEdit(previous=>({...previous,end}))}/>
       </div>
-      <label className="block text-sm">Category
-        <select required className={input+' mt-1'} value={scheduleEdit.status} onChange={e=>setScheduleEdit(previous=>({...previous,status:e.target.value}))}>
-          <option value="" disabled>Choose a category</option>
-          {[...categories,['clear','Use hotel default / clear entry']].map(([value,label])=><option value={value} key={value}>{label}</option>)}
-        </select>
-      </label>
+      <ScheduleCategorySelect value={scheduleEdit.status} onChange={status=>setScheduleEdit(previous=>({...previous,status}))}/>
       <p className="text-sm text-slate-600">Weekdays only · Both dates included.</p>
       {error&&<p role="alert" className="text-red-700 text-sm">{error}</p>}
       <div className="flex gap-3"><button disabled={busy} className={button}>{busy?'Saving…':'Apply category'}</button><button type="button" disabled={busy} onClick={closeScheduleEdit}>Cancel</button></div>
