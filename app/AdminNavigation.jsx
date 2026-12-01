@@ -1,7 +1,7 @@
 import EmailNotificationsToggle from './EmailNotificationsToggle';
-import {LayoutDashboard,Database,Plane,Car,Users,History,Archive,Download,CreditCard} from 'lucide-react';
+import {LayoutDashboard,Database,Plane,Car,Users,History,Archive,Download,CreditCard,CalendarDays} from 'lucide-react';
 
-const icons={flights:Plane,memberships:CreditCard,drivers:Car,access:Users};
+const icons={flights:Plane,memberships:CreditCard,drivers:Car,access:Users,calendar:CalendarDays};
 const base='flex w-full min-w-0 items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue-700';
 const active='bg-blue-50 text-blue-900';
 const inactive='text-slate-600 hover:bg-slate-50';

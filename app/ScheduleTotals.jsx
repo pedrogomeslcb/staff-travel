@@ -7,7 +7,7 @@ const number=value=>value.toLocaleString('en-US',{maximumFractionDigits:1});
 const grouped=[
   ['Onsite',['onsite','onsite-half']],
   ['Offsite',['remote','offsite-half']],
-  ['F-Day',['off']],['Vacation',['vacation']],['Other',['other']],
+  ['F-Day',['off']],['Vacation',['vacation']],['Other',['other']],['Holiday',['holiday']],['External event',['event']],
 ];
 const sum=(counts,keys)=>keys.reduce((n,key)=>n+(counts[key]||0),0);
 export default function ScheduleTotals({rows,allRows,ownRow,user,scope,categories,year,month,tags,open,onToggle}) {

@@ -79,6 +79,12 @@ Deno.serve(async request=>{
       if(error)throw error;
       return reply(200,{ok:true});
     }
+    if(action==='set_holiday_country'){
+      if(!['DE','BR'].includes(body.country))return reply(400,{error:'Invalid holiday calendar.'});
+      const {error}=await admin.from('staff_profiles').update({holiday_country:body.country}).eq('user_id',targetId);
+      if(error)throw error;
+      return reply(200,{ok:true});
+    }
     if(action==='set_schedule_visibility'){
       if(typeof body.hidden!=='boolean')return reply(400,{error:'Invalid schedule visibility.'});
       const {error}=await admin.from('staff_profiles')

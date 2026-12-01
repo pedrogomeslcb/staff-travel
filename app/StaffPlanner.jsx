@@ -2,7 +2,7 @@
 
 import React, {useState, useEffect, useMemo, useRef, useId} from 'react';
 import {ShieldCheck} from 'lucide-react';
-import {blank, pad, iso, parse, calendarAnchor, tripCalendarReference, display, maskDate, nightsBetween, toDraft, changeTrip, prepareRequest, updateScheduleEntries, canManageRequest, hotelNeedsCancellation} from '../lib/planner.mjs';
+import {blank, pad, iso, parse, calendarAnchor, tripCalendarReference, display, maskDate, nightsBetween, toDraft, changeTrip, prepareRequest, updateScheduleEntries, calendarWeekends, canManageRequest, hotelNeedsCancellation} from '../lib/planner.mjs';
 import {HotelReminderError} from '../lib/travel-audit.mjs';
 import {scheduleWeekdays} from '../lib/schedule-edit.mjs';
 import {localRepository, remoteRepository, KEYS} from '../lib/repository.mjs';
@@ -24,6 +24,7 @@ import TravelAudit from './TravelAudit';
 import AdminDashboard from './AdminDashboard';
 import Database,{availableDatabaseSections} from './Database';
 import AdminNavigation from './AdminNavigation';
+import ExternalCalendar from './ExternalCalendar';
 import ScheduleCategorySelect from './ScheduleCategorySelect';
 
 const input='w-full border border-slate-300 rounded-lg p-2.5 bg-white text-sm text-slate-800';
@@ -329,7 +330,7 @@ export default function StaffPlanner({mode='demo',initialUser=null,loginName='',
     await mutate(async()=>{
       setMessage('');
       const changes=getChanges().map(change=>({...change,...(targetUserId!==user.id?{targetUserId}:{})}));
-      const targetUser=targetUserId===user.id?user:{...user,id:targetUserId};
+      const targetUser={...user,id:targetUserId,calendarWeekends:calendarWeekends(presence,schedule,targetUserId)};
       let result;
       try {result=await repo.scheduleBatch(user,changes,acknowledgedHotels);}
       catch(error) {
@@ -361,7 +362,7 @@ export default function StaffPlanner({mode='demo',initialUser=null,loginName='',
   function saveDateRange(event) {
     event.preventDefault();
     const {start,end,status,targetUserId}=scheduleEdit;
-    return saveSchedule(()=>scheduleWeekdays(parse(start),parse(end)).map(date=>({date,status})),{targetUserId});
+    return saveSchedule(()=>scheduleWeekdays(parse(start),parse(end),calendarWeekends(presence,schedule,targetUserId)).map(date=>({date,status})),{targetUserId});
   }
   function undoSchedule() {
     const entry=scheduleHistory.current.at(-1);
@@ -447,13 +448,14 @@ export default function StaffPlanner({mode='demo',initialUser=null,loginName='',
     {tab==='planner'&&<Schedule countryTrips={countryTrips} countryLimited={countryLimited} month={month} setMonth={setMonth} people={people} trips={trips} tags={tags} sectorLabel={connected?'Department':'Sector'} allowTeamEdit={connected} presence={presence} schedule={schedule} user={user} ready={ready} busy={busy} onEdit={editSchedule} onChange={(changes,targetUserId)=>saveSchedule(()=>changes,{targetUserId})} onUndo={scheduleEdit||scheduleWarning||!scheduleHistory.current.length?undefined:undoSchedule}/>}
     {tab==='admin'&&user.role==='admin'&&<div className="grid min-w-0 gap-5 md:grid-cols-[13rem_minmax(0,1fr)] md:items-start">
       <AdminNavigation section={adminSection} databaseSection={databaseSection}
-        databaseSections={database?availableDatabaseSections(database,Boolean(usersAccess)):null}
+        databaseSections={database?[...availableDatabaseSections(database,Boolean(usersAccess)),...(connected?[['calendar','Holidays & events']]:[])]:null}
         connected={connected} client={supabaseClient} onSection={setAdminSection}
         onDatabaseSection={value=>{setDatabaseSection(value);setAdminSection('database');}}
         onExport={exportExcel} exportDisabled={!ready||busy}/>
       <div className="min-w-0 space-y-5">
       {adminSection==='dashboard'&&<AdminDashboard user={user} repo={repo} trips={trips} people={people} schedule={schedule} presence={presence} transferTrips={transferTrips} allocations={transferAllocations} drivers={connected?references?.drivers:(references?.drivers||DRIVERS)} ready={ready} busy={busy} scheduleReady={sharedScheduleReady} onRefresh={refreshAdmin} onHotel={openAdminHotel} onTransfer={openAdminTransfer} onLogs={()=>setAdminSection('logs')} onSchedule={()=>{setMonth(new Date());navigate('planner');}}/>}
-      {adminSection==='database'&&(database?<Database key={databaseSection} section={databaseSection} database={database} shared={shared||connected} trips={trips} onReferences={setReferences}>{usersAccess}</Database>:usersAccess)}
+      {adminSection==='database'&&databaseSection==='calendar'&&connected&&<ExternalCalendar client={supabaseClient} onChange={refreshSaved}/>}
+      {adminSection==='database'&&databaseSection!=='calendar'&&(database?<Database key={databaseSection} section={databaseSection} database={database} shared={shared||connected} trips={trips} onReferences={setReferences}>{usersAccess}</Database>:usersAccess)}
       {adminSection==='archive'&&connected&&ready&&<TripArchive client={supabaseClient} trips={trips} refresh={refreshSaved}/>}
       {adminSection==='logs'&&<TravelAudit repo={repo} user={user} trips={trips} shared={shared||connected} connected={connected}/>}
       </div>
@@ -502,7 +504,7 @@ export default function StaffPlanner({mode='demo',initialUser=null,loginName='',
         <DateField label="End date" value={scheduleEdit.end} onChange={end=>setScheduleEdit(previous=>({...previous,end}))}/>
       </div>
       <ScheduleCategorySelect value={scheduleEdit.status} onChange={status=>setScheduleEdit(previous=>({...previous,status}))}/>
-      <p className="text-sm text-slate-600">Weekdays only · Both dates included.</p>
+      <p className="text-sm text-slate-600">Weekdays and calendar events · Both dates included.</p>
       {error&&<p role="alert" className="text-red-700 text-sm">{error}</p>}
       <div className="flex gap-3"><button disabled={busy} className={button}>{busy?'Saving…':'Apply category'}</button><button type="button" disabled={busy} onClick={closeScheduleEdit}>Cancel</button></div>
     </form>

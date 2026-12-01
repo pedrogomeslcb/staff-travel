@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {MAX_SCHEDULE_CHANGES,PlannerError,SCHEDULE_BLANK,SCHEDULE_CATEGORIES,OFF_PROJECT_LABEL,iso,display,isWeekend,resolveScheduleDay} from '../lib/planner.mjs';
+import {MAX_SCHEDULE_CHANGES,PlannerError,SCHEDULE_BLANK,SCHEDULE_CATEGORIES,OFF_PROJECT_LABEL,iso,display,isWeekend,resolveScheduleDay,calendarWeekends} from '../lib/planner.mjs';
 import {schedulePaste} from '../lib/schedule-edit.mjs';
 import {WEEKEND_COLOR,dampMonthScroll,schedulePeople,timelineLayout,timelineMonthOffset,timelineMonths} from '../lib/timeline.mjs';
 import {ChevronLeft,ChevronRight,SlidersHorizontal,Undo2,X} from 'lucide-react';
@@ -49,7 +49,9 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
     }
   },[allowTeamEdit,editUserId,team,user.role]);
   const [start,end]=selection&&members.some(p=>p.id===editUserId)?[selection.anchor,selection.end].sort():[];
-  const selectedDates=useMemo(()=>start?dates.filter(date=>date>=start&&date<=end&&!isWeekend(date)):[],[dates,start,end]);
+  const weekendsByPerson=useMemo(()=>new Map(team.map(p=>[p.id,calendarWeekends(presence,schedule,p.id)])),[team,presence,schedule]);
+  const weekendDates=weekendsByPerson.get(editUserId)||new Set();
+  const selectedDates=useMemo(()=>start?dates.filter(date=>date>=start&&date<=end&&(!isWeekend(date)||weekendDates.has(date))):[],[dates,start,end,weekendDates]);
   const allTotals=useMemo(()=>summarizeSchedule(team,schedule,presence,period),[team,schedule,presence,period]);
   const totals=useMemo(()=>{const ids=new Set(members.map(p=>p.id));return allTotals.filter(row=>ids.has(row.person.id));},[allTotals,members]);
   const scope=reportScope(user,reportView);
@@ -164,7 +166,7 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
       ?today:iso(new Date(period.year,period.month-1,1));
     const first=from||defaultDate,last=to||first;
     const entry=first===last?resolveScheduleDay(schedule,presence,personId,first):null;
-    onEdit(first,last,entry?.source==='manual'?entry.status:'',personId);
+    onEdit(first,last,entry?.status||'',personId);
   }
   function clipboardText() {
     if (selectedDates.length>MAX_SCHEDULE_CHANGES) throw new Error(`Copy up to ${MAX_SCHEDULE_CHANGES} weekdays at a time.`);
@@ -189,7 +191,7 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
     setSelectionMessage('');
     try {
       const text=event.clipboardData.getData('text/plain');
-      const changes=schedulePaste(text,start,selectedDates);
+      const changes=schedulePaste(text,start,selectedDates,weekendDates);
       const count=await onChange(changes,editUserId);
       if (count) setSelectionMessage(`Pasted ${count} ${count===1?'weekday':'weekdays'}.`);
     } catch (error) {
@@ -241,7 +243,7 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
     if (event.key==='ArrowLeft'||event.key==='ArrowRight') {
       const step=event.key==='ArrowLeft'?-1:1;
       let index=dates.indexOf(date)+step;
-      while (dates[index]&&isWeekend(dates[index])) index+=step;
+      while (dates[index]&&isWeekend(dates[index])&&!weekendsByPerson.get(personId)?.has(dates[index])) index+=step;
       if (!dates[index]) return;
       event.preventDefault();
       selectDate(dates[index],event.shiftKey,date,personId);
@@ -349,10 +351,10 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
           <th scope="row" className={'sticky left-0 z-20 truncate whitespace-nowrap border-r border-b border-slate-200 px-2.5 py-1.5 text-left font-normal '+(groupStart?'border-t-2 border-t-slate-300':'')} style={{backgroundColor:rowColor}} title={person.name}><span className={'block truncate '+(person.id===user.id?'font-semibold text-blue-900':'font-medium text-slate-800')}>{person.name}</span><span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-500" title={tag?.name||'Unassigned'}>{tag&&<span className="size-2 shrink-0 rounded-sm" style={{backgroundColor:tag.color}} aria-hidden="true"/>}<span className="truncate">{tag?.name||'Unassigned'}</span></span></th>
           {dates.map(date=>{
             const isToday=date===today;
-            const weekend=isWeekend(date),entry=resolveScheduleDay(schedule,presence,person.id,date),category=SCHEDULE_CATEGORIES.find(c=>c[0]===entry?.status);
+            const entry=resolveScheduleDay(schedule,presence,person.id,date),weekend=isWeekend(date)&&!weekendsByPerson.get(person.id)?.has(date),category=SCHEDULE_CATEGORIES.find(c=>c[0]===entry?.status);
             const editable=!weekend&&ready&&(person.id===user.id||allowTeamEdit&&user.role==='admin'),selected=editable&&person.id===editUserId&&start&&date>=start&&date<=end;
             const description=weekend?'Weekend':category?.[1]||OFF_PROJECT_LABEL;
-            const detail=entry?.source==='hotel'?' · From hotel request':'';
+            const detail=entry?.source==='hotel'?' · From hotel request':entry?.source==='calendar'?' · '+entry.name:'';
             const cellStyle=isToday
               ? {backgroundColor:weekend?WEEKEND_COLOR:'#EFF6FF',boxShadow:todayColumnEdge}
               : weekend?{backgroundColor:WEEKEND_COLOR}:undefined;

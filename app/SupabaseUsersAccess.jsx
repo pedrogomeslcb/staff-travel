@@ -27,7 +27,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
     try {
       const [profiles,memberships]=await Promise.all([
         client.from('staff_profiles')
-          .select('user_id,username,display_name,role,is_primary_admin,department,is_freelancer,admin_requested,schedule_hidden')
+          .select('user_id,username,display_name,role,is_primary_admin,department,is_freelancer,admin_requested,schedule_hidden,holiday_country')
           .order('display_name',{ascending:true}),
         client.from('staff_ihg_memberships').select('user_id,membership'),
       ]);
@@ -52,6 +52,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
       person,
       ihgMembership:person.ihgMembership||'',
       department:person.department||'',
+      holidayCountry:person.holiday_country||'DE',
       role:accountTypeOf(person),
       newPassword:'',
     });
@@ -106,6 +107,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
     const ihgMembership=editor.ihgMembership.trim();
     const newPassword=editor.newPassword;
     const ihgChanged=ihgMembership!==(person.ihgMembership||'');
+    const countryChanged=editor.holidayCountry!==(person.holiday_country||'DE');
     const departmentChanged=editor.department!==(person.department||'');
     const roleChanged=mayEditRole(person)&&editor.role!==accountTypeOf(person);
     const passwordChanged=mayResetPassword(person)&&newPassword.length>0;
@@ -118,7 +120,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
       setError('A new password must contain between 6 and 128 characters.');
       return;
     }
-    if(!ihgChanged&&!departmentChanged&&!roleChanged&&!passwordChanged){
+    if(!ihgChanged&&!departmentChanged&&!roleChanged&&!passwordChanged&&!countryChanged){
       setNotice('No changes to save.');
       setEditor(null);
       return;
@@ -127,6 +129,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
     setBusy(true);setError('');
     let completed=0;
     try {
+      if(countryChanged){await adminAction('set_holiday_country',person.user_id,{country:editor.holidayCountry});completed++;}
       if(departmentChanged){
         await adminAction('set_department',person.user_id,{department:editor.department});
         completed++;
@@ -193,7 +196,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="bg-slate-50 text-xs text-slate-600"><tr>
-          {['Full name','Username','Department','Role','IHG membership','Actions'].map(label=>
+          {['Full name','Username','Department','Holiday calendar','Role','IHG membership','Actions'].map(label=>
             <th key={label} className="whitespace-nowrap border-b px-4 py-3">{label}</th>)}
         </tr></thead>
         <tbody className="divide-y">{users.map(person=><tr key={person.user_id} className={person.schedule_hidden||person.is_primary_admin?'bg-slate-100 text-slate-500 [&>th]:opacity-60 [&>td:not(:last-child)]:opacity-60':''}>
@@ -209,6 +212,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
               </span>
               :<span className="text-slate-400">Unassigned</span>}
           </td>
+          <td className="whitespace-nowrap px-4 py-3">{person.holiday_country==='BR'?'Brazil':'Germany'}</td>
           <td className="px-4 py-3">
             {accountLabel(person)}
             {person.admin_requested&&<span className="ml-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">Admin approval pending</span>}
@@ -256,6 +260,9 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
               <option value="">Unassigned</option>
               {departments.map(item=><option key={item} value={item}>{item}</option>)}
             </select>
+          </label>
+          <label className="block text-xs text-slate-600">Holiday calendar
+            <select className={input} disabled={editor.person.is_primary_admin} value={editor.holidayCountry} onChange={e=>updateEditor('holidayCountry',e.target.value)}><option value="DE">Germany</option><option value="BR">Brazil</option></select>
           </label>
           <label className="block text-xs text-slate-600">Role
             <select className={input+(!mayEditRole(editor.person)?' bg-slate-50':'')}
