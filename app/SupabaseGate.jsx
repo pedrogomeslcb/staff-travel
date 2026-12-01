@@ -1,6 +1,7 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import {supabase} from '../lib/supabase-client.mjs';
 import StaffPlanner from './StaffPlanner';
+import {formatLoginName} from '../lib/login-name.mjs';
 
 const input='w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm';
 const button='rounded-lg bg-blue-700 px-4 py-2.5 text-white disabled:opacity-50';
@@ -138,9 +139,6 @@ export default function SupabaseGate() {
         <button type="button" className={view==='register'?'rounded-md bg-white p-2 font-semibold shadow-sm':'p-2 text-slate-600'}
           onClick={()=>{setView('register');setAccountType('user');setError('');setNotice('');setPassword('');setConfirmPassword('');setShowPassword(false);}}>Create account</button>
       </div>
-      <p className="text-sm text-slate-600">{view==='register'
-        ?'Register with the team access code.'
-        :'Use your username and password. Primary admin: email or username.'}</p>
       <form onSubmit={view==='register'?register:login} className="space-y-4">
         {view==='register'&&<>
           <label className="block text-sm">Name and last name<input type="text" required maxLength={120}
@@ -150,10 +148,11 @@ export default function SupabaseGate() {
           <label className="block text-sm">Account type<select className={input+' mt-1'} value={accountType} onChange={e=>setAccountType(e.target.value)}><option value="user">User</option><option value="freelancer">Freelancer</option><option value="admin">Admin</option></select></label>
           {accountType==='admin'&&<p role="status" className="text-xs text-slate-600">Your account will start as User until an existing administrator approves your request.</p>}
         </>}
-        {view==='login'&&<label className="block text-sm">Username (or primary admin email)
+        {view==='login'&&<label className="block text-sm">Username
           <input type="text" required autoComplete="username"
             placeholder="e.g. P/GOM" className={input+' mt-1'} value={loginName}
-            onChange={e=>setLoginName(e.target.value.includes('@')?e.target.value:e.target.value.toUpperCase())}/></label>}
+            autoCapitalize="characters" spellCheck={false}
+            onChange={e=>setLoginName(formatLoginName(e.target.value,loginName))}/></label>}
         <label className="block text-sm">Password<input type={showPassword?'text':'password'} required
           autoComplete={view==='register'?'new-password':'current-password'}
           minLength={view==='register'?6:undefined}
@@ -165,7 +164,6 @@ export default function SupabaseGate() {
           <label className="block text-sm">Team access code<input type="password" required
             autoComplete="off" className={input+' mt-1'} value={teamCode}
             onChange={e=>setTeamCode(e.target.value)}/></label>
-          <p className="text-xs text-amber-800">IHG membership requires separate identity verification. The team code does not grant membership access.</p>
         </>}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showPassword} onChange={e=>setShowPassword(e.target.checked)}/>Show password</label>
         {view==='register'&&confirmPassword&&password!==confirmPassword&&<p role="status" className="text-sm text-red-700">Passwords do not match.</p>}
