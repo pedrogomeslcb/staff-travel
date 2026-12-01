@@ -25,3 +25,14 @@ test('approval is checked server-side and only pending requests can be resolved'
   assert.ok(edge.includes("role:action==='approve_admin'?'admin':'user'"));
   assert.ok(edge.includes('admin_requested:false'));
 });
+
+test('signup uses three equal-width radio choices with shared workspace colors',()=>{
+  const gate=source('app/SupabaseGate.jsx');
+  assert.ok(gate.includes("grid grid-cols-3"));
+  assert.ok(gate.includes("[['user','User'],['freelancer','Freelancer'],['admin','Admin']]"));
+  assert.ok(gate.includes('type="radio" name="accountType"'));
+  assert.ok(gate.includes('checked={accountType===value}'));
+  assert.ok(gate.includes('onChange={()=>setAccountType(value)}'));
+  assert.ok(gate.includes('accountType===value?workspaceHeader[value]'));
+  assert.ok(!gate.includes('select className={input+\' mt-1\'} value={accountType}'));
+});

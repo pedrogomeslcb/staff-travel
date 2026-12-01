@@ -2,6 +2,7 @@ import React,{useCallback,useEffect,useState} from 'react';
 import {supabase} from '../lib/supabase-client.mjs';
 import StaffPlanner from './StaffPlanner';
 import {formatLoginName} from '../lib/login-name.mjs';
+import {workspaceHeader} from '../lib/account-types.mjs';
 
 const input='w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm';
 const button='rounded-lg bg-blue-700 px-4 py-2.5 text-white disabled:opacity-50';
@@ -145,7 +146,15 @@ export default function SupabaseGate() {
             autoComplete="name" className={input+' mt-1'} value={fullName}
             onChange={e=>setFullName(e.target.value)}/></label>
           {generatedUsername&&<p className="text-xs text-slate-600" aria-live="polite">Your username: <strong>{generatedUsername}</strong></p>}
-          <label className="block text-sm">Account type<select className={input+' mt-1'} value={accountType} onChange={e=>setAccountType(e.target.value)}><option value="user">User</option><option value="freelancer">Freelancer</option><option value="admin">Admin</option></select></label>
+          <fieldset className="min-w-0">
+            <legend className="text-sm">Account type</legend>
+            <div className="mt-1 grid grid-cols-3 gap-2">
+              {[['user','User'],['freelancer','Freelancer'],['admin','Admin']].map(([value,label])=><label key={value} className="relative min-w-0 cursor-pointer">
+                <input type="radio" name="accountType" value={value} checked={accountType===value} onChange={()=>setAccountType(value)} className="peer sr-only"/>
+                <span className={'flex min-h-11 items-center justify-center rounded-lg border px-1 py-2 text-center text-sm font-medium transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-700 '+(accountType===value?workspaceHeader[value]+' ring-1 ring-current':'border-slate-200 bg-white text-slate-600 hover:bg-slate-50')}>{label}</span>
+              </label>)}
+            </div>
+          </fieldset>
           {accountType==='admin'&&<p role="status" className="text-xs text-slate-600">Your account will start as User until an existing administrator approves your request.</p>}
         </>}
         {view==='login'&&<label className="block text-sm">Username
