@@ -1,3 +1,5 @@
+alter table public.staff_profiles add column if not exists schedule_hidden boolean not null default false;
+
 -- Staff & Travel: read-only team directory for Schedule.
 -- Run once in Supabase > SQL Editor, after the staff_profiles table exists.
 -- Users and admins see visible staff except the protected Primary Admin.

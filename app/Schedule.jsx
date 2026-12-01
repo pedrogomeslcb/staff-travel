@@ -54,7 +54,7 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
   const totals=useMemo(()=>{const ids=new Set(members.map(p=>p.id));return allTotals.filter(row=>ids.has(row.person.id));},[allTotals,members]);
   const scope=reportScope(user,reportView);
   const ownTotals=allTotals.find(row=>row.person.id===user.id)??null;
-  const ownCountryTrips=useMemo(()=>user.scheduleHidden?[]:(trips||[]).filter(t=>t.userId===user.id),[trips,user.id,user.scheduleHidden]);
+  const ownCountryTrips=useMemo(()=>(people.find(p=>p.id===user.id)?.scheduleHidden??user.scheduleHidden)?[]:(trips||[]).filter(t=>t.userId===user.id),[trips,people,user.id,user.scheduleHidden]);
   const years=[...new Set([...Array.from({length:11},(_,i)=>period.year-5+i),...Object.keys(schedule).map(k=>Number(k.slice(-10,-6))),...presence.flatMap(t=>[Number(String(t.checkin??'').slice(0,4)),Number(String(t.checkout??'').slice(0,4))]),...(countryTrips||[]).flatMap(t=>[Number(String(t.outDate??'').slice(0,4)),Number(String(t.returnDate??'').slice(0,4))])])].filter(y=>Number.isInteger(y)&&y>=1900&&y<=9999).sort((a,b)=>a-b);
   const monthStarts=new Set(months.map(m=>m.dates[0]));
   const currentMonth=iso(new Date(period.year,period.month-1,1)).slice(0,7);
