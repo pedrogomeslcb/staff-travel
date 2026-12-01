@@ -1,10 +1,11 @@
+import EmailNotificationsToggle from './EmailNotificationsToggle';
 import {LayoutDashboard,Database,Plane,Car,Users,History,Archive,Download,CreditCard} from 'lucide-react';
 
 const icons={flights:Plane,memberships:CreditCard,drivers:Car,access:Users};
 const base='flex w-full min-w-0 items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue-700';
 const active='bg-blue-50 text-blue-900';
 const inactive='text-slate-600 hover:bg-slate-50';
-export default function AdminNavigation({section,databaseSection,databaseSections,connected,onSection,onDatabaseSection,onExport,exportDisabled}){
+export default function AdminNavigation({section,databaseSection,databaseSections,connected,onSection,onDatabaseSection,onExport,exportDisabled,client}){
   function item(key,label,Icon){
     return <button type="button" className={base+' '+(section===key?active:inactive)}
       aria-current={section===key?'page':undefined} onClick={()=>onSection(key)}>
@@ -28,6 +29,7 @@ export default function AdminNavigation({section,databaseSection,databaseSection
     </div>:item('database','Users & access',Users)}
     {item('logs','Logs',History)}
     {connected&&item('archive','Trip archive',Archive)}
+    {connected&&client&&<EmailNotificationsToggle client={client}/>}
     <div className="mt-2 border-t border-slate-200 pt-2">
       <button type="button" disabled={exportDisabled} onClick={onExport} className={base+' text-blue-700 hover:bg-blue-50 disabled:opacity-50'}>
         <Download size={16} aria-hidden="true" className="shrink-0"/><span>Export to Excel</span>

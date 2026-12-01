@@ -448,7 +448,7 @@ export default function StaffPlanner({mode='demo',initialUser=null,loginName='',
     {tab==='admin'&&user.role==='admin'&&<div className="grid min-w-0 gap-5 md:grid-cols-[13rem_minmax(0,1fr)] md:items-start">
       <AdminNavigation section={adminSection} databaseSection={databaseSection}
         databaseSections={database?availableDatabaseSections(database,Boolean(usersAccess)):null}
-        connected={connected} onSection={setAdminSection}
+        connected={connected} client={supabaseClient} onSection={setAdminSection}
         onDatabaseSection={value=>{setDatabaseSection(value);setAdminSection('database');}}
         onExport={exportExcel} exportDisabled={!ready||busy}/>
       <div className="min-w-0 space-y-5">
