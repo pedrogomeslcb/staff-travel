@@ -22,3 +22,13 @@ test('visibility is admin-only and reused by Schedule export',()=>{
  assert.ok(source('supabase/schedule-visibility.sql').includes('and not p.schedule_hidden'));
  assert.ok(source('lib/export-workbook.mjs').includes('schedulePeople(snapshot.people,snapshot.tags)'));
 });
+
+test('hidden accounts have a muted row and a consistent eye icon without redundant labels',()=>{
+ const users=source('app/SupabaseUsersAccess.jsx');
+ const dashboard=source('app/AdminDashboard.jsx');
+ assert.ok(!dashboard.includes('Hidden from Schedule'));
+ assert.ok(!users.includes('>(Hidden)</span>'));
+ assert.ok(users.includes('person.schedule_hidden||person.is_primary_admin?<EyeOff size={17}'));
+ assert.ok(users.includes('disabled={busy||person.is_primary_admin}'));
+ assert.ok(users.includes('disabled:cursor-not-allowed'));
+});

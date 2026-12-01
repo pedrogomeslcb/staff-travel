@@ -199,7 +199,6 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
         <tbody className="divide-y">{users.map(person=><tr key={person.user_id} className={person.schedule_hidden||person.is_primary_admin?'bg-slate-100 text-slate-500 [&>th]:opacity-60 [&>td:not(:last-child)]:opacity-60':''}>
           <th className="whitespace-nowrap px-4 py-3 font-medium">
             {personName(person)}
-            {person.schedule_hidden&&<span className="ml-2 text-xs font-normal">(Hidden)</span>}
             {person.user_id===currentUser?.id&&<span className="ml-2 text-xs text-slate-400">(You)</span>}
           </th>
           <td className="px-4 py-3">{person.username?.toUpperCase()||'—'}</td>
@@ -218,8 +217,8 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
           <td className="px-4 py-3">{person.ihgMembership||'Not linked'}</td>
           <td className="px-4 py-3">
             <div className="flex items-center gap-2">
-              <button type="button" className={button+' inline-flex items-center justify-center'} disabled={busy||person.is_primary_admin}
-                aria-label={(person.schedule_hidden?'Show ':'Hide ')+personName(person)+' in Schedule'}
+              <button type="button" className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-blue-800 enabled:hover:bg-slate-50 disabled:cursor-not-allowed" disabled={busy||person.is_primary_admin}
+                aria-label={person.is_primary_admin?'Primary admin is always hidden':(person.schedule_hidden?'Show ':'Hide ')+personName(person)+' in Schedule'}
                 title={person.is_primary_admin?'Primary admin is always hidden':person.schedule_hidden?'Show in Schedule':'Hide from Schedule'}
                 onClick={()=>toggleVisibility(person)}>
                 {person.schedule_hidden||person.is_primary_admin?<EyeOff size={17} aria-hidden="true"/>:<Eye size={17} aria-hidden="true"/>}
