@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useState,useId} from 'react';
 import {CalendarDays,Plane,Hotel,Car,RefreshCw,ArrowRight,CheckCircle2,ChevronDown,Clock} from 'lucide-react';
 import {iso,display} from '../lib/planner.mjs';
-import {buildAdminDashboard,dashboardActions} from '../lib/admin-dashboard.mjs';
+import {buildAdminDashboard,dashboardActions,operationsForPeriod} from '../lib/admin-dashboard.mjs';
 import {activityLabels} from './TravelAudit';
 
 const link='rounded-md px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-700';
@@ -90,7 +90,7 @@ function ActionQueue({data,today,onHotel,onTransfer}){
     </>:<div className="border-t px-4 py-6 sm:px-5"><p className="flex items-center gap-2 text-sm text-slate-600">{data.transferReady||filter==='hotel'?<CheckCircle2 size={18} className="shrink-0 text-emerald-700" aria-hidden="true"/>:null}{!data.transferReady&&filter!=='hotel'?'No matching items in the available data.':filter==='all'?'No open actions.':'No open actions in this view.'}</p></div>}
   </section>;
 }
-function TodayOperations({data,scheduleReady,onHotel,onTransfer,onSchedule}){
+function TodayOperations({data,scheduleReady,onHotel,onTransfer,onSchedule,period,onPeriod}){
   const [selection,setSelection]=useState(null),detailId=useId();
   const cards=[
     ['onsite',CalendarDays,'Onsite',scheduleReady?data.onsite.length:'—',scheduleReady?'Team members':'Schedule unavailable'],
@@ -100,16 +100,16 @@ function TodayOperations({data,scheduleReady,onHotel,onTransfer,onSchedule}){
   ];
   const empty=message=><p className="py-2 text-sm text-slate-500">{message}</p>;
   return <section aria-label="Today's operations" className="rounded-xl border bg-white">
-    <SectionHeading title="Today's operations" description="Select a card for details."/>
+    <SectionHeading title="Operations"><div className="inline-flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">{[['today','Today'],['tomorrow','Tomorrow'],['week','Next 7 days']].map(([key,label])=><button type="button" key={key} aria-pressed={period===key} onClick={()=>onPeriod(key)} className={'rounded-md px-3 py-2 text-xs '+(period===key?'bg-white font-medium text-blue-800 shadow-sm':'text-slate-600')}>{label}</button>)}</div></SectionHeading>
     <div className="grid grid-cols-2 gap-2 px-4 pb-4 sm:gap-3 sm:px-5 lg:grid-cols-4">
       {cards.map(([key,icon,label,value,detail])=><SummaryCard key={key} icon={icon} label={label} value={value} detail={detail} selected={selection===key} controls={detailId} onClick={()=>setSelection(selection===key?null:key)}/>)}
     </div>
     <div id={detailId} hidden={!selection} className="border-t px-4 py-4 sm:px-5">
       {selection==='onsite'&&<><div className="flex items-center justify-between gap-2"><h4 className="text-sm font-semibold">Onsite team</h4><button type="button" className={link} onClick={onSchedule}>Open Schedule <ArrowRight size={13} className="inline" aria-hidden="true"/></button></div>
-        {scheduleReady?(data.onsite.length?<ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{data.onsite.map(p=><li key={p.id} className="rounded-lg border px-3 py-2 text-sm text-slate-700">{p.name}</li>)}</ul>:empty('No team members marked onsite today.')):empty('Team schedule is unavailable.')}</>}
-      {selection==='flights'&&<><h4 className="mb-2 text-sm font-semibold">Arrivals & departures</h4>{data.movements.length?<ul className="divide-y">{data.movements.map(m=><li key={m.id} className="grid grid-cols-[3.5rem_1fr_auto] items-center gap-3 py-2.5 text-sm"><span className="font-medium tabular-nums text-slate-800">{m.time||'—'}</span><div className="min-w-0"><p className="break-words font-medium">{m.name}</p><p className="text-xs text-slate-500">{[m.flight,m.airport].filter(Boolean).join(' · ')}</p></div><span className="text-xs text-slate-600">{m.kind}</span></li>)}</ul>:empty('No flight movements today.')}</>}
-      {selection==='hotel'&&<><h4 className="mb-3 text-sm font-semibold">Check-ins & check-outs</h4><div className="grid gap-4 sm:grid-cols-2">{[['Check-ins',data.checkins],['Check-outs',data.checkouts]].map(([label,rows])=><div key={label} className="rounded-lg border p-3"><p className="text-sm font-medium">{label} · {rows.length}</p>{rows.length?<ul className="mt-2 divide-y">{rows.map(t=><li key={t.id} className="flex items-center justify-between gap-2 py-2"><span className="min-w-0 break-words text-sm">{t.person}</span><button type="button" className={link} onClick={()=>onHotel(t.id)} aria-label={'Open hotel request for '+t.person}>Open</button></li>)}</ul>:empty('None today.')}</div>)}</div></>}
-      {selection==='transfers'&&<><h4 className="mb-2 text-sm font-semibold">Transfer groups</h4>{data.transferReady?(data.todayTransfers.length?<ul className="divide-y">{data.todayTransfers.map(g=><li key={g.key} className="flex flex-wrap items-center justify-between gap-2 py-2.5"><div className="min-w-0"><p className="text-sm font-medium">{g.time||'Time to confirm'} · {route(g.leg)}</p><p className="text-xs text-slate-500">{g.totalPeople} passengers{g.drivers.length?' · '+g.drivers.map(d=>d.name).join(', '):''}</p></div><div className="flex items-center gap-2"><span className={'text-xs '+(g.people&&g.attention?'font-medium text-amber-800':'text-slate-600')}>{!g.people?'Closed':g.attention?'Needs attention':'Driver allocated'}</span><button type="button" className={link} onClick={()=>onTransfer(g.key)} aria-label={'Open transfer '+g.time+' '+route(g.leg)}>Open</button></div></li>)}</ul>:empty('No transfers today.')):empty('Transfer details are unavailable.')}</>}
+        {scheduleReady?(data.onsite.length?<ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{data.onsite.map(p=><li key={p.id} className="rounded-lg border px-3 py-2 text-sm text-slate-700">{p.name}</li>)}</ul>:empty('No team members marked onsite in this period.')):empty('Team schedule is unavailable.')}</>}
+      {selection==='flights'&&<><h4 className="mb-2 text-sm font-semibold">Arrivals & departures</h4>{data.movements.length?<ul className="divide-y">{data.movements.map(m=><li key={m.id} className="grid grid-cols-[3.5rem_1fr_auto] items-center gap-3 py-2.5 text-sm"><span className="font-medium tabular-nums text-slate-800">{m.date&&period!=='today'?display(m.date)+' · ':''}{m.time||'—'}</span><div className="min-w-0"><p className="break-words font-medium">{m.name}</p><p className="text-xs text-slate-500">{[m.flight,m.airport].filter(Boolean).join(' · ')}</p></div><span className="text-xs text-slate-600">{m.kind}</span></li>)}</ul>:empty('No flight movements in this period.')}</>}
+      {selection==='hotel'&&<><h4 className="mb-3 text-sm font-semibold">Check-ins & check-outs</h4><div className="grid gap-4 sm:grid-cols-2">{[['Check-ins',data.checkins],['Check-outs',data.checkouts]].map(([label,rows])=><div key={label} className="rounded-lg border p-3"><p className="text-sm font-medium">{label} · {rows.length}</p>{rows.length?<ul className="mt-2 divide-y">{rows.map(t=><li key={t.id} className="flex items-center justify-between gap-2 py-2"><span className="min-w-0 break-words text-sm">{t.person}{period!=='today'?' · '+display(label==='Check-ins'?t.checkin:t.checkout):''}</span><button type="button" className={link} onClick={()=>onHotel(t.id)} aria-label={'Open hotel request for '+t.person}>Open</button></li>)}</ul>:empty('None in this period.')}</div>)}</div></>}
+      {selection==='transfers'&&<><h4 className="mb-2 text-sm font-semibold">Transfer groups</h4>{data.transferReady?(data.todayTransfers.length?<ul className="divide-y">{data.todayTransfers.map(g=><li key={g.key} className="flex flex-wrap items-center justify-between gap-2 py-2.5"><div className="min-w-0"><p className="text-sm font-medium">{period!=='today'&&g.date?display(g.date)+' · ':''}{g.time||'Time to confirm'} · {route(g.leg)}</p><p className="text-xs text-slate-500">{g.totalPeople} passengers{g.drivers.length?' · '+g.drivers.map(d=>d.name).join(', '):''}</p></div><div className="flex items-center gap-2"><span className={'text-xs '+(g.people&&g.attention?'font-medium text-amber-800':'text-slate-600')}>{!g.people?'Closed':g.attention?'Needs attention':'Driver allocated'}</span><button type="button" className={link} onClick={()=>onTransfer(g.key)} aria-label={'Open transfer '+g.time+' '+route(g.leg)}>Open</button></div></li>)}</ul>:empty('No transfers today.')):empty('Transfer details are unavailable.')}</>}
     </div>
   </section>;
 }
@@ -136,7 +136,9 @@ function ActivitySummary({events,loading,error,today,onLogs}){
 export default function AdminDashboard({user,repo,trips,people,schedule,presence,transferTrips,allocations,drivers,ready,busy,scheduleReady,onRefresh,onHotel,onTransfer,onLogs,onSchedule}){
   const [events,setEvents]=useState([]),[logError,setLogError]=useState(''),[loading,setLoading]=useState(true),[reloading,setReloading]=useState(false),[reload,setReload]=useState(0);
   const today=iso(new Date());
+  const [period,setPeriod]=useState('today');
   const data=useMemo(()=>buildAdminDashboard({trips,transferTrips,allocations,drivers,people,schedule,presence,today}),[trips,transferTrips,allocations,drivers,people,schedule,presence,today]);
+  const operations=useMemo(()=>operationsForPeriod({trips,transferTrips,allocations,drivers,people,schedule,presence,today},period),[trips,transferTrips,allocations,drivers,people,schedule,presence,today,period]);
   useEffect(()=>{
     if(user.role!=='admin')return;
     let active=true;setLoading(true);setLogError('');
@@ -151,7 +153,7 @@ export default function AdminDashboard({user,repo,trips,people,schedule,presence
       <button type="button" disabled={busy||reloading||!ready} onClick={refresh} className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"><RefreshCw size={15} aria-hidden="true"/>{reloading?'Refreshing…':'Refresh'}</button>
     </header>
     {!ready?<p role="status" className="text-sm text-slate-600">Loading workspace…</p>:<>
-      <TodayOperations data={data} scheduleReady={scheduleReady} onHotel={onHotel} onTransfer={onTransfer} onSchedule={onSchedule}/>
+      <TodayOperations data={operations} period={period} onPeriod={setPeriod} scheduleReady={scheduleReady} onHotel={onHotel} onTransfer={onTransfer} onSchedule={onSchedule}/>
       <ActionQueue data={data} today={today} onHotel={onHotel} onTransfer={onTransfer}/>
       <ActivitySummary events={events} loading={loading} error={logError} today={today} onLogs={onLogs}/>
     </>}

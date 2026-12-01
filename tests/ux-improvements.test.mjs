@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {operationsForPeriod} from '../lib/admin-dashboard.mjs';
+const source=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('operations period includes distinct people and relevant dated movements',()=>{
+ const input={today:'2026-12-01',people:[{id:'p',name:'Member'}],schedule:{'p|2026-12-01':{status:'onsite'},'p|2026-12-02':{status:'onsite'}},presence:[],trips:[{id:'t',person:'Member',outDate:'2026-12-02',returnDate:'2026-12-07',checkin:'2026-12-02',checkout:'2026-12-07'}],transferTrips:[],allocations:{},drivers:[]};
+ assert.equal(operationsForPeriod(input,'today').movements.length,0);
+ assert.equal(operationsForPeriod(input,'tomorrow').movements.length,1);
+ const week=operationsForPeriod(input,'week');assert.equal(week.movements.length,2);assert.equal(week.onsite.length,1);
+});
+test('quick schedule editing reuses original mutation and mobile agenda, focused trip and transfer paths are present',()=>{
+ const s=source('app/Schedule.jsx'),p=source('app/StaffPlanner.jsx'),o=source('app/Overview.jsx');
+ assert.ok(s.includes('onChange(selectedDates.map(date=>({date,status})),editUserId)'));
+ assert.ok(s.includes('aria-label="Weekly agenda"'));
+ assert.ok(p.includes('aria-label="Mobile workspace sections"'));
+ assert.ok(p.includes("t.id===hotelFocusId&&(user?.role==='admin'||t.userId===user?.id)"));
+ assert.ok(o.includes('onTransfer(group.key)'));
+ assert.ok(source('app/ExternalCalendar.jsx').includes("country!=='ALL'&&r.country==='ALL'"));
+ assert.ok(source('app/ScheduleCategorySelect.jsx').includes('Restore default'));
+});

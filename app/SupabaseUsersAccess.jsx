@@ -1,6 +1,7 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import Dialog from './Dialog';
 import {Eye,EyeOff} from 'lucide-react';
+import {useViewPreference} from './view-preferences';
 import {accountTypeOf,accountLabel} from '../lib/account-types.mjs';
 
 const input='mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm';
@@ -21,6 +22,11 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
   const [notice,setNotice]=useState('');
   const [editor,setEditor]=useState(null);
   const isPrimary=currentUser?.isPrimaryAdmin===true;
+  const [query,setQuery]=useState('');
+  const [roleFilter,setRoleFilter]=useViewPreference(currentUser?.id,'users-role','all');
+  const [departmentFilter,setDepartmentFilter]=useViewPreference(currentUser?.id,'users-department','all');
+  const [visibility,setVisibility]=useViewPreference(currentUser?.id,'users-visibility','all');
+  const filtered=users.filter(p=>{const hidden=p.schedule_hidden||p.is_primary_admin;return (personName(p)+' '+(p.username||'')).toLowerCase().includes(query.trim().toLowerCase())&&(roleFilter==='all'||accountTypeOf(p)===roleFilter)&&(departmentFilter==='all'||(p.department||'unassigned')===departmentFilter)&&(visibility==='all'||(visibility==='hidden'?hidden:!hidden));});
 
   const refresh=useCallback(async()=>{
     setLoading(true);
@@ -190,6 +196,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
       </div>
       <button className={button} type="button" disabled={loading||busy} onClick={()=>{setError('');void refresh();}}>Refresh</button>
     </header>
+    <div className="grid gap-2 border-b p-4 sm:grid-cols-2 lg:grid-cols-4"><label className="text-xs text-slate-600">Search<input className={input} placeholder="Name or username" value={query} onChange={e=>setQuery(e.target.value)}/></label><label className="text-xs text-slate-600">Role<select className={input} value={roleFilter} onChange={e=>setRoleFilter(e.target.value)}><option value="all">All roles</option><option value="user">User</option><option value="freelancer">Freelancer</option><option value="admin">Admin</option></select></label><label className="text-xs text-slate-600">Department<select className={input} value={departmentFilter} onChange={e=>setDepartmentFilter(e.target.value)}><option value="all">All departments</option><option value="unassigned">Unassigned</option>{departments.map(d=><option key={d}>{d}</option>)}</select></label><label className="text-xs text-slate-600">Visibility<select className={input} value={visibility} onChange={e=>setVisibility(e.target.value)}><option value="all">All users</option><option value="visible">Visible</option><option value="hidden">Hidden</option></select></label><div className="flex items-center gap-3 text-xs text-slate-500 sm:col-span-2 lg:col-span-4"><span>{filtered.length} of {users.length} users</span><button type="button" className="text-blue-700" onClick={()=>{setQuery('');setRoleFilter('all');setDepartmentFilter('all');setVisibility('all');}}>Reset filters</button></div></div>
     {loading&&<p className="p-4 text-sm text-slate-600">Loading users…</p>}
     {error&&!editor&&<p role="alert" className="p-4 text-sm text-red-700">{error}</p>}
     {notice&&<p role="status" className="p-4 text-sm text-green-800">{notice}</p>}
@@ -199,7 +206,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
           {['Full name','Username','Department','Holiday calendar','Role','IHG membership','Actions'].map(label=>
             <th key={label} className="whitespace-nowrap border-b px-4 py-3">{label}</th>)}
         </tr></thead>
-        <tbody className="divide-y">{users.map(person=><tr key={person.user_id} className={person.schedule_hidden||person.is_primary_admin?'bg-slate-100 text-slate-500 [&>th]:opacity-60 [&>td:not(:last-child)]:opacity-60':''}>
+        <tbody className="divide-y">{filtered.map(person=><tr key={person.user_id} className={person.schedule_hidden||person.is_primary_admin?'bg-slate-100 text-slate-500 [&>th]:opacity-60 [&>td:not(:last-child)]:opacity-60':''}>
           <th className="whitespace-nowrap px-4 py-3 font-medium">
             {personName(person)}
             {person.user_id===currentUser?.id&&<span className="ml-2 text-xs text-slate-400">(You)</span>}
@@ -233,7 +240,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
           </td>
         </tr>)}</tbody>
       </table>
-      {!users.length&&!loading&&<p className="p-4 text-sm text-slate-500">No accounts found.</p>}
+      {!filtered.length&&!loading&&<p className="p-4 text-sm text-slate-500">No accounts found.</p>}
     </div>
     <p className="px-4 py-3 text-xs text-slate-500">
       IHG membership is linked to each user's account. Passwords cannot be viewed.

@@ -15,7 +15,7 @@ export default function EmailNotificationsToggle({client}){
     try{
       const {data,error}=await client.from('staff_email_settings').update({enabled:next}).eq('id',1).select('enabled').single();
       if(error)throw error;
-      setEnabled(data.enabled);
+      setEnabled(data.enabled);window.dispatchEvent(new Event('staff-email-settings-changed'));
     }catch(err){setError(err.message||'Could not update email settings.');}
     finally{setBusy(false);}
   }

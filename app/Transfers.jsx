@@ -4,6 +4,7 @@ import {useId,useState} from 'react';
 import {ChevronRight,X,Plane,Car,Users,CalendarDays,AlertCircle,CheckCircle2} from 'lucide-react';
 import {display,iso} from '../lib/planner.mjs';
 import {DRIVERS,TRANSFER_STATUSES} from '../lib/transfers.mjs';
+import {useViewPreference,formatDate} from './view-preferences';
 import {buildTransferPlan,transferOverview,transferGroupState} from '../lib/transfer-plan.mjs';
 import Dialog from './Dialog';
 
@@ -78,10 +79,10 @@ function Metric({icon:Icon,label,value,attention=false}){
 
 export default function Transfers({trips,allocations,drivers=DRIVERS,user,busy,onSave,onAllocate,passengersShared=true,focusKey=null,onClearFocus,onBackToAdmin}) {
   const [editing,setEditing]=useState(null),[allocation,setAllocation]=useState(null),[error,setError]=useState('');
-  const [direction,setDirection]=useState('all'),[period,setPeriod]=useState(focusKey?'all':'upcoming'),[includeCanceled,setIncludeCanceled]=useState(false);
+  const [direction,setDirection]=useViewPreference(user.id,'transfer-direction','all'),[period,setPeriod]=useViewPreference(user.id,'transfer-period','upcoming'),[includeCanceled,setIncludeCanceled]=useViewPreference(user.id,'transfer-canceled',false);
   const [expandedDays,setExpandedDays]=useState({}),[expandedSlots,setExpandedSlots]=useState({});
   const [expansionMode,setExpansionMode]=useState('auto'),dayIdPrefix=useId();
-  const today=iso(new Date()),fullPlan=buildTransferPlan(trips,{direction,period,today,includeCanceled,allocations,drivers});
+  const today=iso(new Date()),fullPlan=buildTransferPlan(trips,{direction:focusKey?'all':direction,period:focusKey?'all':period,today,includeCanceled:focusKey||includeCanceled?true:false,allocations,drivers});
   const focusedGroup=focusKey?fullPlan.days.flatMap(day=>day.groups).find(group=>group.key===focusKey):null;
   const plan=focusKey?(focusedGroup?{days:[{date:focusedGroup.date,groups:[focusedGroup],people:focusedGroup.people,arrivals:focusedGroup.leg==='arrival'?focusedGroup.people:0,pickups:focusedGroup.leg==='return'?focusedGroup.people:0}],people:focusedGroup.people,attention:focusedGroup.attention}:{days:[],people:0,attention:0}):fullPlan;
   const overview=transferOverview(plan);
@@ -127,7 +128,7 @@ export default function Transfers({trips,allocations,drivers=DRIVERS,user,busy,o
     catch(e) {setError(e.message);}
   }
   return <div className="space-y-4">
-    {focusKey&&user.role==='admin'&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white px-4 py-3 text-sm"><span>Transfer selected from the Admin dashboard</span><div className="flex gap-3"><button type="button" className="text-blue-700" onClick={onBackToAdmin}>Back to dashboard</button><button type="button" className="text-blue-700" onClick={onClearFocus}>Show all transfers</button></div></div>}
+    {focusKey&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white px-4 py-3 text-sm"><span>Selected transfer</span><div className="flex gap-3"><button type="button" className="text-blue-700" onClick={onBackToAdmin}>Back</button><button type="button" className="text-blue-700" onClick={onClearFocus}>Show all transfers</button></div></div>}
     <section className="space-y-3 rounded-xl border bg-white p-4" aria-label={isAdmin?'Transfer plan overview':'Transfer filters'}>
       {isAdmin&&<><div><h2 className="text-base font-semibold text-slate-900">Transfer plan</h2><p className="mt-1 text-xs text-slate-500">{focusKey?'Selected transfer':period==='upcoming'?'Upcoming':'All dates'}</p></div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
@@ -138,9 +139,9 @@ export default function Transfers({trips,allocations,drivers=DRIVERS,user,busy,o
       </div></>}
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex rounded-md bg-slate-100 p-0.5" aria-label="Date range">
-          {[['upcoming','Upcoming'],['all','All dates']].map(([value,label])=><button key={value} aria-pressed={period===value} className={'rounded px-2.5 py-1.5 text-xs font-medium '+(period===value?'bg-white text-blue-800 shadow-sm':'text-slate-600')} onClick={()=>{if(focusKey)onClearFocus();else setPeriod(value);}}>{label}</button>)}
+          {[['upcoming','Upcoming'],['all','All dates']].map(([value,label])=><button key={value} aria-pressed={period===value} className={'rounded px-2.5 py-1.5 text-xs font-medium '+(period===value?'bg-white text-blue-800 shadow-sm':'text-slate-600')} onClick={()=>{if(focusKey)onClearFocus();setPeriod(value);}}>{label}</button>)}
         </div>
-        <select aria-label="Transfer direction" className="rounded-md border bg-white px-2 py-1.5 text-xs text-slate-700" value={direction} onChange={event=>{if(focusKey)onClearFocus();else setDirection(event.target.value);}}>
+        <select aria-label="Transfer direction" className="rounded-md border bg-white px-2 py-1.5 text-xs text-slate-700" value={direction} onChange={event=>{if(focusKey)onClearFocus();setDirection(event.target.value);}}>
           <option value="all">All transfers</option><option value="arrival">Arrivals</option><option value="return">Hotel pickups</option>
         </select>
         <label className="flex items-center gap-1.5 px-1 text-xs text-slate-600"><input type="checkbox" checked={includeCanceled} onChange={e=>setIncludeCanceled(e.target.checked)}/>Include canceled</label>

@@ -11,6 +11,7 @@ import CountryDays from './CountryDays';
 import ScheduleTotals from './ScheduleTotals';
 import {reportScope,reportYearDate} from '../lib/schedule-report-scope.mjs';
 import ScheduleDay from './ScheduleDay';
+import {useViewPreference,formatDate} from './view-preferences';
 
 const todayColumnEdge='inset 1px 0 #BFDBFE, inset -1px 0 #BFDBFE';
 const initialRange=anchor=>({start:new Date(anchor.getFullYear(),anchor.getMonth()-1,1),count:6,anchor:iso(anchor)});
@@ -21,9 +22,11 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
   const [viewportWidth,setViewportWidth]=useState(0);
   const [period,setPeriod]=useState(()=>({year:month.getFullYear(),month:month.getMonth()+1}));
   const [reportView,setReportView]=useState('my'),[reportDetail,setReportDetail]=useState(null);
-  const [sector,setSector]=useState('all'),[personId,setPersonId]=useState('all');
-  const [categories,setCategories]=useState(()=>SCHEDULE_CATEGORIES.map(c=>c[0]));
-  const [showCodes,setShowCodes]=useState(false);
+  const [sector,setSector]=useViewPreference(user.id,'schedule-sector','all'),[personId,setPersonId]=useViewPreference(user.id,'schedule-person','all');
+  const [categories,setCategories]=useViewPreference(user.id,'schedule-categories-v2',SCHEDULE_CATEGORIES.map(c=>c[0]));
+  const [showCodes,setShowCodes]=useViewPreference(user.id,'schedule-codes',false);
+  const [agenda,setAgenda]=useViewPreference(user.id,'schedule-agenda',typeof window!=='undefined'&&window.innerWidth<640);
+  const [weekOffset,setWeekOffset]=useState(0);
   const [selectedDay,setSelectedDay]=useState(null);
   const [editUserId,setEditUserId]=useState(user.id);
   const [focusedDay,setFocusedDay]=useState(null);
@@ -41,6 +44,7 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
   const team=useMemo(()=>schedulePeople(people,tags),[people,tags]);
   const available=useMemo(()=>team.filter(p=>sector==='all'||(sector==='unassigned'?!p.tagId:p.tagId===sector)),[team,sector]);
   const members=useMemo(()=>available.filter(p=>personId==='all'||p.id===personId),[available,personId]);
+  useEffect(()=>{if(personId!=='all'&&!available.some(p=>p.id===personId))setPersonId('all');},[available,personId,setPersonId]);
   const canEdit=ready&&!busy&&(allowTeamEdit&&user.role==='admin'?team.length>0:team.some(p=>p.id===user.id));
   useEffect(()=>{
     if(allowTeamEdit&&user.role==='admin'&&team.length&&!team.some(person=>person.id===editUserId)){
@@ -62,6 +66,7 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
   const currentMonth=iso(new Date(period.year,period.month-1,1)).slice(0,7);
   const dayTabStop=focusedDay?.startsWith(currentMonth)?focusedDay:currentMonth+'-01';
   const filterCount=Number(sector!=='all')+Number(personId!=='all'&&personId!==user.id)+Number(categories.length!==SCHEDULE_CATEGORIES.length);
+  const weekDays=useMemo(()=>{const anchor=new Date(month);anchor.setDate(anchor.getDate()-((anchor.getDay()+6)%7)+weekOffset*7);return Array.from({length:7},(_,i)=>{const d=new Date(anchor);d.setDate(d.getDate()+i);return iso(d);});},[month,weekOffset]);
   const monthLabel=new Date(period.year,period.month-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'});
   const editPerson=team.find(p=>p.id===editUserId);
   const isAdminEditor=allowTeamEdit&&user.role==='admin';
@@ -82,6 +87,7 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
     observer.observe(element);
     return ()=>observer.disconnect();
   },[]);
+  useEffect(()=>setWeekOffset(0),[month]);
   useLayoutEffect(()=>{
     setPeriod({year:month.getFullYear(),month:month.getMonth()+1});
     visibleMonth.current=iso(month).slice(0,7);
@@ -160,6 +166,7 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
     setEditUserId(personId);
     setSelectionMessage('');
   }
+  async function quickApply(status){if(!canEdit||!selectedDates.length)return;const count=await onChange(selectedDates.map(date=>({date,status})),editUserId);if(count)setSelectionMessage('Category applied to '+count+' '+(count===1?'day':'days')+'.');}
   function openDateRange(from,to,personId=editUserId) {
     if (!canEdit) return;
     const defaultDate=period.year===Number(today.slice(0,4))&&period.month===Number(today.slice(5,7))
@@ -263,18 +270,19 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
               <p>Select a date to view the team. Use arrow keys to move between dates.</p>
               <p>Drag or Shift-click to select weekdays. Double-click to edit. Admins can edit other rows.</p>
               <p><kbd>Ctrl+C</kbd> copies the selection. Select the first destination day and press <kbd>Ctrl+V</kbd> to paste.</p>
-              <p><kbd>Delete</kbd> or <kbd>Backspace</kbd> clears the selected weekdays. To restore hotel-based entries, use the hotel default in the category menu.</p>
+              <p><kbd>Delete</kbd> or <kbd>Backspace</kbd> clears the selected weekdays. Choose Restore default to restore holidays, events or hotel-based entries.</p>
               <p><kbd>Ctrl+Z</kbd> undoes the last schedule edit in this session.</p>
             </PopoverContent>
           </Popover>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-lg bg-slate-100 p-1" aria-label="Calendar layout">{[[false,'Calendar'],[true,'Week agenda']].map(([v,label])=><button key={label} type="button" aria-pressed={agenda===v} onClick={()=>{setAgenda(v);setSelection(null);}} className={'rounded-md px-3 py-2 text-xs '+(agenda===v?'bg-white font-medium text-blue-800 shadow-sm':'text-slate-600')}>{label}</button>)}</div>
         <div className="flex items-center rounded-lg border bg-white" aria-label="Month navigation">
           <button type="button" aria-label="Previous month" className="grid size-9 place-items-center rounded-l-lg text-slate-600 hover:bg-slate-100" onClick={()=>jump(new Date(period.year,period.month-2,1))}><ChevronLeft size={17} aria-hidden="true"/></button>
           <span className="min-w-[8.5rem] px-2 text-center text-sm font-semibold tabular-nums">{monthLabel}</span>
           <button type="button" aria-label="Next month" className="grid size-9 place-items-center rounded-r-lg text-slate-600 hover:bg-slate-100" onClick={()=>jump(new Date(period.year,period.month,1))}><ChevronRight size={17} aria-hidden="true"/></button>
         </div>
-        <button type="button" className="rounded-lg border px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" onClick={()=>jump(new Date())}>Today</button>
+        <button type="button" className="rounded-lg border px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" onClick={()=>{setWeekOffset(0);jump(new Date());}}>Today</button>
         <Popover>
           <PopoverTrigger className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"><SlidersHorizontal size={15} aria-hidden="true"/>Filters{filterCount>0&&<span className="rounded bg-slate-200 px-1.5 text-xs">{filterCount}</span>}</PopoverTrigger>
           <PopoverContent align="end" aria-label="Schedule filters" className="w-[32rem] max-w-[calc(100vw_-_2rem)] space-y-4 bg-white text-slate-800">
@@ -319,7 +327,9 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
       <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm border border-slate-300 bg-white"/>{OFF_PROJECT_LABEL}</span>
       <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm border border-slate-300" style={{backgroundColor:WEEKEND_COLOR}}/>Weekend</span>
     </div>
-    <div ref={viewport} onScroll={extendTimeline} onCopy={copySelection} onPaste={pasteSelection} onKeyDown={handleCalendarKey}
+    {(selectedDates.length>0||selectionMessage)&&<div className="space-y-2 border-t bg-blue-50 px-4 py-3"><div className="flex flex-wrap items-center justify-between gap-2 text-xs text-blue-900"><span className="font-medium">{editPerson?.name} · {formatDate(start)}{end!==start&&' – '+formatDate(end)} · {selectedDates.length} selected</span><button type="button" onClick={()=>{setSelection(null);setSelectionMessage('');}}>Deselect</button></div>{selectedDates.length>0&&<div className="flex flex-wrap gap-1.5" aria-label="Quick apply category">{SCHEDULE_CATEGORIES.map(([status,label,color])=><button key={status} type="button" disabled={!canEdit} onClick={()=>quickApply(status)} className="inline-flex items-center gap-1.5 rounded-md border bg-white px-2.5 py-2 text-xs hover:border-blue-500 disabled:opacity-50"><span className="size-3 rounded-sm" style={{backgroundColor:color}}/>{label}</button>)}<button type="button" disabled={!canEdit} className="rounded-md border bg-white px-2.5 py-2 text-xs" onClick={()=>quickApply('clear')}>Restore default</button><button type="button" disabled={!canEdit} className="rounded-md border bg-white px-2.5 py-2 text-xs" onClick={clearSelectedDays}>Clear days</button></div>}{selectionMessage&&<p role="status" className="text-xs text-blue-900">{selectionMessage}</p>}</div>}
+    {agenda&&<section className="border-t p-3" aria-label="Weekly agenda"><div className="mb-3 flex items-center justify-between gap-2"><button type="button" aria-label="Previous week" className="rounded-lg border p-2" onClick={()=>setWeekOffset(n=>n-1)}><ChevronLeft size={18}/></button><span className="text-sm font-medium">{formatDate(weekDays[0])} – {formatDate(weekDays[6])}</span><button type="button" aria-label="Next week" className="rounded-lg border p-2" onClick={()=>setWeekOffset(n=>n+1)}><ChevronRight size={18}/></button></div>{weekDays.map(date=><div key={date} className="mb-2 rounded-lg border bg-white p-3"><div className="flex items-center justify-between"><button type="button" className="font-medium text-sm text-blue-800" onClick={()=>setSelectedDay(date)}>{new Date(date+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}</button>{date===today&&<span className="text-xs text-blue-700">Today</span>}</div><div className="mt-2 space-y-1">{members.map(person=>{const entry=resolveScheduleDay(schedule,presence,person.id,date),cat=SCHEDULE_CATEGORIES.find(c=>c[0]===entry?.status),editable=canEdit&&(person.id===user.id||isAdminEditor)&&(!isWeekend(date)||weekendsByPerson.get(person.id)?.has(date));return <button key={person.id} type="button" disabled={!editable} onClick={()=>onEdit(date,date,entry?.status||'',person.id)} className="flex w-full items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-2 text-left text-xs enabled:hover:bg-blue-50"><span className="truncate">{person.name}</span><span className="inline-flex shrink-0 items-center gap-1"><span className="size-2.5 rounded-sm" style={{backgroundColor:cat?.[2]||'#e2e8f0'}}/>{cat?.[1]||(isWeekend(date)?'Weekend':OFF_PROJECT_LABEL)}</span></button>;})}</div></div>)}</section>}
+    <div ref={viewport} hidden={agenda} onScroll={extendTimeline} onCopy={copySelection} onPaste={pasteSelection} onKeyDown={handleCalendarKey}
       onPointerUp={()=>{dragAnchor.current=null;dragPerson.current=null;}} onPointerCancel={()=>{dragAnchor.current=null;dragPerson.current=null;}} onPointerLeave={()=>{dragAnchor.current=null;dragPerson.current=null;}}
       className="overflow-auto max-h-[65vh] border-t [scrollbar-gutter:stable]" role="region" aria-label="Continuous schedule timeline" tabIndex={0}>
       <table className="text-xs" aria-label="Continuous team schedule" style={{tableLayout:'fixed',borderCollapse:'separate',borderSpacing:0,width:nameWidth+months.length*monthWidth}}>
@@ -400,12 +410,7 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
       </table>
       {!members.length&&<p className="p-6 text-sm text-slate-500">No team members to display yet.</p>}
     </div>
-    {(selectedDates.length>0||selectionMessage)&&<div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-blue-100 bg-blue-50 px-4 py-2 text-xs text-blue-900">
-      {selectedDates.length>0&&<><span className="font-medium">{editPerson?.name} · {display(start)}{end!==start&&' – '+display(end)} · {selectedDates.length} {selectedDates.length===1?'weekday':'weekdays'}</span>
-      <button type="button" disabled={!canEdit} className="rounded-md border border-blue-200 bg-white px-2.5 py-1.5 hover:bg-blue-100 disabled:opacity-50" onClick={clearSelectedDays}>Clear days</button>
-      <button type="button" aria-label="Deselect dates" className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 hover:bg-blue-100" onClick={()=>{setSelection(null);setSelectionMessage('');}}><X size={14} aria-hidden="true"/>Deselect</button></>}
-      {selectionMessage&&<span role="status">{selectionMessage}</span>}
-    </div>}
+
   </section>
     <section className="rounded-xl border bg-white overflow-hidden" aria-label="Schedule totals">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-4 sm:px-5">

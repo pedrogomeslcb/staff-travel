@@ -3,7 +3,7 @@ import {Select} from 'radix-ui';
 import {Check,ChevronDown} from 'lucide-react';
 import {SCHEDULE_CATEGORIES} from '../lib/planner.mjs';
 
-const options=[...SCHEDULE_CATEGORIES,['clear','Use hotel default / clear entry','#FFFFFF']];
+const options=[...SCHEDULE_CATEGORIES,['clear','Restore default','#FFFFFF']];
 function Swatch({color}){
   return <span aria-hidden="true" className={'size-3 shrink-0 rounded-sm '+(color==='#FFFFFF'?'border border-slate-300':'')} style={{backgroundColor:color}}/>;
 }
