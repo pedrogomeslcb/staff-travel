@@ -1,3 +1,4 @@
+import {formatDate} from './view-preferences';
 import {useRef,useState} from 'react';
 import Dialog from './Dialog';
 import {display} from '../lib/planner.mjs';
@@ -24,7 +25,7 @@ function ArchiveViewer({archive,onClose}){
   return <Dialog wide title="Imported archive · Read only" onClose={onClose}>
     <div className="space-y-4 p-5 text-sm">
       {t?<><label className="block">Trip<select className="mt-1 w-full rounded border p-2" value={selected} onChange={e=>setSelected(Number(e.target.value))}>
-        {archive.trips.map((r,i)=><option key={i} value={i}>{r.person} · {display(r.checkin)} – {display(r.checkout)}</option>)}
+        {archive.trips.map((r,i)=><option key={i} value={i}>{r.person} · {formatDate(r.checkin)} – {formatDate(r.checkout)}</option>)}
       </select></label>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
         <dt>Hotel</dt><dd>{text(t.hotel)||'—'}</dd>

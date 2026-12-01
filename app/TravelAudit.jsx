@@ -1,4 +1,5 @@
 'use client';
+import {formatDate} from './view-preferences';
 
 import {useEffect,useState} from 'react';
 import {SCHEDULE_CATEGORIES,OFF_PROJECT_LABEL,display} from '../lib/planner.mjs';
@@ -16,7 +17,7 @@ const statusLabels=new Map(SCHEDULE_CATEGORIES.map(([id,label])=>[id,label]));
 const status=value=>statusLabels.get(value)||OFF_PROJECT_LABEL;
 const dateTime=new Intl.DateTimeFormat('en-GB',{dateStyle:'short',timeStyle:'medium',hourCycle:'h23'});
 const stamp=value=>dateTime.format(new Date(value));
-const fieldValue=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)?display(value):value||'Empty';
+const fieldValue=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)?formatDate(value):value||'Empty';
 
 export default function TravelAudit({repo,user,trips,shared,connected=false}) {
   const [events,setEvents]=useState([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);
@@ -60,7 +61,7 @@ export default function TravelAudit({repo,user,trips,shared,connected=false}) {
           <time className="text-xs text-slate-600" dateTime={event.at}>{stamp(event.at)}</time>
         </div>
         <p className="text-xs text-slate-600">By <strong>{event.actorName}</strong> · Team member <strong>{event.personName}</strong></p>
-        {event.trip&&<p className="text-slate-700">{event.trip.hotel} · {display(event.trip.checkin)}–{display(event.trip.checkout)} · {event.trip.project}</p>}
+        {event.trip&&<p className="text-slate-700">{event.trip.hotel} · {formatDate(event.trip.checkin)}–{formatDate(event.trip.checkout)} · {event.trip.project}</p>}
         {event.kind==='hotel_canceled'&&<p className="text-xs text-slate-600">{event.hotelNotificationRequired?'Hotel notification required at cancellation.':'Canceled before hotel arrangements.'}</p>}
         {event.hotels?.map(hotel=>{
           const booking=bookings.get(hotel.id);
@@ -72,7 +73,7 @@ export default function TravelAudit({repo,user,trips,shared,connected=false}) {
         {(event.days?.length>0||event.changes?.length>0)&&<details>
           <summary className="cursor-pointer text-xs font-medium text-blue-700">Change details{event.days&&` · ${event.days.length} ${event.days.length===1?'day':'days'}`}</summary>
           <ul className="mt-1 space-y-1 pl-4 text-xs text-slate-700">
-            {event.days?.map(day=><li key={day.date}>{display(day.date)} · {status(day.before)} → {status(day.after)}
+            {event.days?.map(day=><li key={day.date}>{formatDate(day.date)} · {status(day.before)} → {status(day.after)}
               {day.before===day.after&&<span> · Manual entry {day.manualBefore||'default'} → {day.manualAfter||'default'}</span>}</li>)}
             {event.changes?.map(change=><li key={change.label}>{change.label}{change.before===undefined?' updated':' · '+fieldValue(change.before)+' → '+fieldValue(change.after)}</li>)}
           </ul>

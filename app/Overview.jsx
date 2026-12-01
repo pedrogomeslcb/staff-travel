@@ -57,7 +57,7 @@ export default function Overview({user,people,trips,countryTrips,countryLimited,
         {countryLimited&&<p className="mt-2 text-xs text-slate-600">Only your flight dates are available.</p>}
       </section>
       <section className="rounded-xl border bg-white p-4"><h3 className="font-medium">Today · {formatDate(today)}</h3><p className="mt-2 text-lg font-semibold">{scheduleLabel}</p><p className="mt-2 text-sm text-slate-600">{onsite.length} team members onsite</p>{onsite.length>0&&<details className="mt-2 text-sm"><summary className="cursor-pointer text-blue-700">View names</summary><ul className="mt-2 space-y-1">{onsite.map(p=><li key={p.id}>{p.name}</li>)}</ul></details>}<button type="button" className={secondary+' mt-3'} onClick={()=>onNavigate('planner')}>Open schedule</button></section>
-    </div><section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{upcoming.length?'Other upcoming trips':'My trips'}</h2></div>
+    </div><section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{upcoming.length>1?'Other upcoming trips':'My trips'}</h2></div>
       {upcoming.length?upcoming.slice(1).map(t=>tripCard(t)):<div className="rounded-xl border bg-white p-6 text-center"><h3 className="font-medium">No upcoming trips</h3><p className="mt-1 text-sm text-slate-600">Plan a trip to get started.</p></div>}
       <button type="button" className={secondary} aria-expanded={history} onClick={()=>setHistory(v=>!v)}>{history?'Hide':'Show'} past and canceled trips ({past.length})</button>
       {history&&past.map(t=>tripCard(t))}<p role="status" className="text-sm text-slate-600">{copied}</p>

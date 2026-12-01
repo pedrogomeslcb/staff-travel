@@ -4,8 +4,8 @@ import {formatDate,useViewPreference} from './view-preferences';
 const blank=()=>({day:'',name:'',country:'ALL',kind:'event'});
 const input='mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm';
 const countries={ALL:'Everyone',DE:'Germany',BR:'Brazil'};
-export default function ExternalCalendar({client,onChange}){
-  const [rows,setRows]=useState([]),[year,setYear]=useState(new Date().getFullYear()),[country,setCountry]=useState('all'),[draft,setDraft]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
+export default function ExternalCalendar({client,onChange,userId}){
+  const [rows,setRows]=useState([]),[year,setYear]=useViewPreference(userId,'calendar-year',new Date().getFullYear()),[country,setCountry]=useViewPreference(userId,'calendar-country','all'),[draft,setDraft]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
   const load=useCallback(async()=>{setLoading(true);try{const {data,error}=await client.from('staff_calendar_events').select('*').order('day').order('name');if(error)throw error;setRows(data||[]);}catch(e){setError(e.message);}finally{setLoading(false);}},[client]);
   useEffect(()=>{void load();},[load]);
   async function save(e){e.preventDefault();if(busy)return;setBusy(true);setError('');try{const payload={day:draft.day,name:draft.name.trim(),country:draft.country,kind:draft.kind};if(!payload.name)throw Error('Enter an event name.');const result=draft.id?await client.from('staff_calendar_events').update(payload).eq('id',draft.id).select('id').single():await client.from('staff_calendar_events').insert(payload).select('id').single();if(result.error)throw result.error;setDraft(null);await load();await onChange?.();}catch(e){setError(e.message);}finally{setBusy(false);}}

@@ -1,7 +1,8 @@
 'use client';
 import {useEffect,useMemo,useState,useId} from 'react';
 import {CalendarDays,Plane,Hotel,Car,RefreshCw,ArrowRight,CheckCircle2,ChevronDown,Clock} from 'lucide-react';
-import {iso,display} from '../lib/planner.mjs';
+import {iso} from '../lib/planner.mjs';
+import {formatDate as display,useViewPreference} from './view-preferences';
 import {buildAdminDashboard,dashboardActions,operationsForPeriod} from '../lib/admin-dashboard.mjs';
 import {activityLabels} from './TravelAudit';
 
@@ -136,7 +137,7 @@ function ActivitySummary({events,loading,error,today,onLogs}){
 export default function AdminDashboard({user,repo,trips,people,schedule,presence,transferTrips,allocations,drivers,ready,busy,scheduleReady,onRefresh,onHotel,onTransfer,onLogs,onSchedule}){
   const [events,setEvents]=useState([]),[logError,setLogError]=useState(''),[loading,setLoading]=useState(true),[reloading,setReloading]=useState(false),[reload,setReload]=useState(0);
   const today=iso(new Date());
-  const [period,setPeriod]=useState('today');
+  const [period,setPeriod]=useViewPreference(user.id,'operations-period','today');
   const data=useMemo(()=>buildAdminDashboard({trips,transferTrips,allocations,drivers,people,schedule,presence,today}),[trips,transferTrips,allocations,drivers,people,schedule,presence,today]);
   const operations=useMemo(()=>operationsForPeriod({trips,transferTrips,allocations,drivers,people,schedule,presence,today},period),[trips,transferTrips,allocations,drivers,people,schedule,presence,today,period]);
   useEffect(()=>{

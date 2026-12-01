@@ -1,4 +1,5 @@
 'use client';
+import {formatDate} from './view-preferences';
 
 import {useState} from 'react';
 import {SCHEDULE_CATEGORIES,OFF_PROJECT_LABEL,display,isWeekend,resolveScheduleDay} from '../lib/planner.mjs';
@@ -19,7 +20,7 @@ export default function ScheduleDay({date,people,tags,schedule,presence,userId,o
   const groups=weekend?[]:scheduleDayGroups(people,schedule,presence,date,{category,sector});
   const count=groups.reduce((sum,[,members])=>sum+members.length,0);
   const tagsById=new Map(tags.map(tag=>[tag.id,tag]));
-  return <Dialog wide title={'Team schedule · '+display(date)} onClose={onClose}>
+  return <Dialog wide title={'Team schedule · '+formatDate(date)} onClose={onClose}>
     <div className="space-y-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
         <p>{weekday}</p>

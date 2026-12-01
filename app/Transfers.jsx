@@ -163,14 +163,14 @@ export default function Transfers({trips,allocations,drivers=DRIVERS,user,busy,o
           day.arrivals>0&&`${day.arrivals} arriving`,
           day.pickups>0&&`${day.pickups} returning`,
         ].filter(Boolean);
-        return <section key={day.date||'undated'} className="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label={day.date?`Transfers on ${display(day.date)}`:'Transfers with date to confirm'}>
+        return <section key={day.date||'undated'} className="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label={day.date?`Transfers on ${formatDate(day.date)}`:'Transfers with date to confirm'}>
           <h3>
             <button type="button" aria-expanded={expanded} aria-controls={slotsId}
               className={'flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-white px-4 py-3.5 text-left hover:bg-slate-50 '+(expanded?'rounded-t-lg':'rounded-lg')}
               onClick={()=>setExpandedDays(previous=>({...previous,[day.date]:!expanded}))}>
               <span className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
                 <ChevronRight aria-hidden="true" className={'size-4 shrink-0 '+(expanded?'rotate-90':'')}/>
-                <span className="font-semibold text-slate-900">{day.date?<time dateTime={day.date}>{display(day.date)}</time>:'Date to confirm'}</span>
+                <span className="font-semibold text-slate-900">{day.date?<time dateTime={day.date}>{formatDate(day.date)}</time>:'Date to confirm'}</span>
                 {day.date&&<span>{weekday(day.date)}</span>}
                 {day.date===today&&<span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800">Today</span>}
               </span>
@@ -184,14 +184,14 @@ export default function Transfers({trips,allocations,drivers=DRIVERS,user,busy,o
       })}
     </div>
     {editing&&isAdmin&&<Dialog title="Edit transfer status" onClose={close} wide><form onSubmit={save} className="p-6 space-y-5">
-      <div className="text-sm text-slate-600"><p><strong>{editing.trip.person}</strong> · {routes[editing.leg]}</p><p className="text-xs mt-2">{editing.date?display(editing.date):'Date to confirm'} · {editing.time||'Time to confirm'} · {editing.flight||'Flight to confirm'}</p></div>
+      <div className="text-sm text-slate-600"><p><strong>{editing.trip.person}</strong> · {routes[editing.leg]}</p><p className="text-xs mt-2">{editing.date?formatDate(editing.date):'Date to confirm'} · {editing.time||'Time to confirm'} · {editing.flight||'Flight to confirm'}</p></div>
       {editing.transfer.needsReview&&<p className="bg-amber-50 rounded-lg p-3 text-sm text-amber-900">Trip details changed. Review before saving.</p>}
       <label className="block text-xs text-slate-600">Transfer status<select className={input+' mt-1'} value={editing.status} onChange={e=>setEditing(p=>({...p,status:e.target.value}))}>{TRANSFER_STATUSES.map(([value,label])=><option key={value} value={value}>{value==='to_arrange'?'Automatic (based on driver allocation)':label}</option>)}</select></label>
       {error&&<p role="alert" className="text-red-700 text-sm">{error}</p>}
       <div className="flex gap-3"><button disabled={busy} className="bg-blue-700 hover:bg-blue-800 text-white rounded-lg px-4 py-2.5 text-sm disabled:opacity-50">{busy?'Saving…':'Save status'}</button><button disabled={busy} type="button" className="px-3 text-sm" onClick={close}>Cancel</button></div>
     </form></Dialog>}
     {allocation&&isAdmin&&<Dialog title="Assign drivers" onClose={close} wide><form onSubmit={saveAllocation} className="p-6 space-y-4">
-      <p className="text-sm text-slate-700">{display(allocation.group.date)} · {allocation.group.time} · {routes[allocation.group.leg]} · {allocation.group.airport}{allocation.group.leg==='return'&&visibleHotel(allocation.group.hotel)&&' · '+visibleHotel(allocation.group.hotel)}</p>
+      <p className="text-sm text-slate-700">{formatDate(allocation.group.date)} · {allocation.group.time} · {routes[allocation.group.leg]} · {allocation.group.airport}{allocation.group.leg==='return'&&visibleHotel(allocation.group.hotel)&&' · '+visibleHotel(allocation.group.hotel)}</p>
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-medium">{multiple?'Select one or more drivers':'Select one driver'}</legend>
         {!multiple&&<label className="flex items-center gap-2 rounded-lg border p-3 text-sm"><input type="radio" name="drivers" checked={!allocation.driverIds.length} onChange={()=>setAllocation(previous=>({...previous,driverIds:[]}))}/>Unassigned</label>}
