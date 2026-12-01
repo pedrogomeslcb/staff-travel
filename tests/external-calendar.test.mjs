@@ -14,5 +14,7 @@ test('country defaults, weekend holiday, manual override and man-day calculation
  const manual=updateScheduleEntries(user,{},[{date:'2026-11-15',status:'onsite'}]);
  assert.equal(resolveScheduleDay(manual,defaults,'br','2026-11-15').status,'onsite');
  assert.equal(summarizeSchedule(people,manual,defaults,{year:2026,month:11})[1].monthlyTotal,1);
+ assert.equal(resolveScheduleDay(manual,[],'br','2026-11-15').status,'onsite');
+ assert.equal(resolveScheduleDay({'br|2026-11-15':{status:'onsite'}},[],'br','2026-11-15'),null);
  assert.equal(resolveScheduleDay(updateScheduleEntries(user,manual,[{date:'2026-11-15',status:'clear'}]),defaults,'br','2026-11-15').status,'holiday');
 });

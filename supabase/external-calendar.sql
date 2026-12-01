@@ -1,5 +1,7 @@
 -- National holiday planning calendars for 2026 and 2027. Regional/company days are administered separately.
 alter table public.staff_profiles add column if not exists holiday_country text not null default 'DE' check (holiday_country in ('DE','BR'));
+-- The requester identified their own profile as Brazil-based. Other staff can be assigned by an administrator.
+update public.staff_profiles set holiday_country='BR' where upper(username)='P/GOM' and lower(display_name)='pedro gomes' and not is_primary_admin;
 create table if not exists public.staff_calendar_events (
  id uuid primary key default gen_random_uuid(), day date not null, name text not null check(length(trim(name)) between 1 and 120),
  country text not null check(country in ('DE','BR','ALL')), kind text not null check(kind in ('holiday','event')),
@@ -243,7 +245,7 @@ begin
       raise exception 'Invalid local schedule date';
     end;
     if to_char(day_value,'YYYY-MM-DD')<>date_string
-      or extract(isodow from day_value)>5 then
+      or (extract(isodow from day_value)>5 and not exists(select 1 from public.staff_calendar_events e join public.staff_profiles p on p.user_id=actor where e.day=day_value and e.country in ('ALL',p.holiday_country))) then
       raise exception 'Invalid schedule weekday';
     end if;
 
