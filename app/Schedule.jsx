@@ -23,7 +23,7 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
   const [period,setPeriod]=useState(()=>({year:month.getFullYear(),month:month.getMonth()+1}));
   const [reportView,setReportView]=useState('my'),[reportDetail,setReportDetail]=useState(null);
   const [sector,setSector]=useViewPreference(user.id,'schedule-sector','all'),[personId,setPersonId]=useViewPreference(user.id,'schedule-person','all');
-  const [categories,setCategories]=useViewPreference(user.id,'schedule-categories-v2',SCHEDULE_CATEGORIES.map(c=>c[0]));
+  const [categories,setCategories]=useViewPreference(user.id,'schedule-categories-v3',SCHEDULE_CATEGORIES.map(c=>c[0]));
   const [showCodes,setShowCodes]=useViewPreference(user.id,'schedule-codes',false);
   const [agenda,setAgenda]=useViewPreference(user.id,'schedule-agenda',typeof window!=='undefined'&&window.innerWidth<640);
 
@@ -32,7 +32,6 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
   const [focusedDay,setFocusedDay]=useState(null);
   const [selection,setSelection]=useState(null),[selectionMessage,setSelectionMessage]=useState('');
   const dragAnchor=useRef(null),dragPerson=useRef(null);
-  const selectionBeforeClick=useRef(null);
   const viewport=useRef(null),prepend=useRef(null),edgeLocked=useRef(false);
   const visibleMonth=useRef(iso(month).slice(0,7)),resizeAnchor=useRef(null),positionedRange=useRef(null);
   const months=useMemo(()=>timelineMonths(range.start,range.count),[range.start,range.count]);
@@ -267,7 +266,7 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
               <p className="font-semibold text-slate-900">Schedule shortcuts</p>
               <p>Navigate with the arrows, Today, Filters or horizontal scrolling.</p>
               <p>Select a date to view the team. Use arrow keys to move between dates.</p>
-              <p>Drag or Shift-click to select weekdays. Double-click to edit. Admins can edit other rows.</p>
+              <p>Click, drag or Shift-click to select days, then choose a category. Admins can edit other rows.</p>
               <p><kbd>Ctrl+C</kbd> copies the selection. Select the first destination day and press <kbd>Ctrl+V</kbd> to paste.</p>
               <p><kbd>Delete</kbd> or <kbd>Backspace</kbd> clears the selected weekdays. Choose Restore default to restore holidays, events or hotel-based entries.</p>
               <p><kbd>Ctrl+Z</kbd> undoes the last schedule edit in this session.</p>
@@ -307,7 +306,7 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
         </Popover>
       </div>
     </div>
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-2.5">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-1.5">
       <div className="flex flex-wrap items-center gap-3">
         <div className="inline-flex rounded-lg bg-slate-100 p-1" aria-label="Schedule view">
           <button type="button" aria-pressed={personId==='all'&&sector==='all'} className={'rounded-md px-3 py-1.5 text-xs font-medium '+(personId==='all'&&sector==='all'?'bg-white text-slate-900 shadow-sm':'text-slate-600 hover:text-slate-900')} onClick={()=>{setSector('all');setPersonId('all');setSelection(null);}}>Team schedule</button>
@@ -318,15 +317,21 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
       <div className="flex flex-wrap items-center gap-2">
         {canEdit&&isAdminEditor&&<label className="flex items-center gap-2 text-xs text-slate-600">Edit <select aria-label="Edit team member" className="max-w-[12rem] rounded-md border bg-white px-2 py-1.5 text-sm text-slate-800" value={editUserId} onChange={event=>{setEditUserId(event.target.value);setSelection(null);setSelectionMessage('');}}>{team.map(person=><option value={person.id} key={person.id}>{person.name}</option>)}</select></label>}
         {canEdit&&onUndo&&<button type="button" className="inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-xs text-slate-700 hover:bg-slate-50" onClick={()=>{setSelectionMessage('');onUndo();}}><Undo2 size={14} aria-hidden="true"/>Undo</button>}
-        {canEdit&&<button type="button" onClick={()=>openDateRange(start,end)} className="rounded-lg bg-blue-700 px-3 py-2 text-sm font-medium text-white hover:bg-blue-800">Set date range</button>}
+        {canEdit&&selectedDates.length===0&&<button type="button" onClick={()=>openDateRange(start,end)} className="rounded-lg bg-blue-700 px-3 py-2 text-sm font-medium text-white hover:bg-blue-800">Set date range</button>}
       </div>
     </div>
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-slate-100 bg-slate-50/50 px-4 py-2 text-[11px] text-slate-600" aria-label="Schedule legend">
-      {SCHEDULE_CATEGORIES.map(([status,label,color,code])=><span key={status} className={'inline-flex items-center gap-1.5 '+(!categories.includes(status)?'opacity-50':'')} title={'Calendar code: '+code}><span aria-hidden="true" className="size-2.5 rounded-sm" style={{backgroundColor:color}}/>{label}</span>)}
-      <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm border border-slate-300 bg-white"/>{OFF_PROJECT_LABEL}</span>
-      <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm border border-slate-300" style={{backgroundColor:WEEKEND_COLOR}}/>Weekend</span>
+    {selectedDates.length===0&&<div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 px-4 py-2 text-[11px] text-slate-600" aria-label="Schedule legend">
+      {SCHEDULE_CATEGORIES.map(([status,label,color,code])=><span key={status} className={'inline-flex items-center gap-1 '+(!categories.includes(status)?'opacity-50':'')} title={'Calendar code: '+code}><span aria-hidden="true" className="size-2.5 rounded-sm" style={{backgroundColor:color}}/>{label}</span>)}
+      <span>{OFF_PROJECT_LABEL}</span><span>Weekend</span>
+    </div>}
+    {(selectedDates.length>0||selectionMessage)&&<div className="flex flex-wrap items-center justify-between gap-2 border-t bg-blue-50 px-4 py-2 text-xs text-blue-900">
+      {selectedDates.length>0&&<><span className="font-medium">{editPerson?.name} · {formatDate(start)}{end!==start&&' – '+formatDate(end)} · {selectedDates.length} selected</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <Popover><PopoverTrigger disabled={!canEdit} className="rounded-md bg-blue-700 px-3 py-2 font-medium text-white">Set category</PopoverTrigger><PopoverContent align="end" className="w-48 space-y-1 bg-white p-2" aria-label="Quick apply category">{SCHEDULE_CATEGORIES.map(([status,label,color])=><button key={status} type="button" disabled={!canEdit} onClick={()=>quickApply(status)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-slate-100"><span className="size-3 rounded-sm" style={{backgroundColor:color}}/>{label}</button>)}<button type="button" disabled={!canEdit} className="w-full border-t px-2 py-1.5 text-left" onClick={()=>quickApply('clear')}>Restore default</button><button type="button" disabled={!canEdit} className="w-full px-2 py-1.5 text-left" onClick={clearSelectedDays}>Clear days</button></PopoverContent></Popover>
+        <button type="button" onClick={()=>{setSelection(null);setSelectionMessage('');}}>Deselect</button>
+      </div></>}
+      {selectionMessage&&<p role="status" className="text-xs">{selectionMessage}</p>}
     </div>
-    {(selectedDates.length>0||selectionMessage)&&<div className="space-y-2 border-t bg-blue-50 px-4 py-3"><div className="flex flex-wrap items-center justify-between gap-2 text-xs text-blue-900"><span className="font-medium">{selectedDates.length>0?<>{editPerson?.name} · {formatDate(start)}{end!==start&&' – '+formatDate(end)} · {selectedDates.length} selected</>:'Schedule'}</span><button type="button" onClick={()=>{setSelection(null);setSelectionMessage('');}}>Deselect</button></div>{selectedDates.length>0&&<div className="flex flex-wrap gap-1.5" aria-label="Quick apply category">{SCHEDULE_CATEGORIES.map(([status,label,color])=><button key={status} type="button" disabled={!canEdit} onClick={()=>quickApply(status)} className="inline-flex items-center gap-1.5 rounded-md border bg-white px-2.5 py-2 text-xs hover:border-blue-500 disabled:opacity-50"><span className="size-3 rounded-sm" style={{backgroundColor:color}}/>{label}</button>)}<button type="button" disabled={!canEdit} className="rounded-md border bg-white px-2.5 py-2 text-xs" onClick={()=>quickApply('clear')}>Restore default</button><button type="button" disabled={!canEdit} className="rounded-md border bg-white px-2.5 py-2 text-xs" onClick={clearSelectedDays}>Clear days</button></div>}{selectionMessage&&<p role="status" className="text-xs text-blue-900">{selectionMessage}</p>}</div>}
     {agenda&&<section className="border-t p-3" aria-label="Weekly agenda"><div className="mb-3 flex items-center justify-between gap-2"><button type="button" aria-label="Previous week" className="rounded-lg border p-2" onClick={()=>{const d=new Date(month);d.setDate(d.getDate()-7);jump(d);}}><ChevronLeft size={18}/></button><span className="text-sm font-medium">{formatDate(weekDays[0])} – {formatDate(weekDays[6])}</span><button type="button" aria-label="Next week" className="rounded-lg border p-2" onClick={()=>{const d=new Date(month);d.setDate(d.getDate()+7);jump(d);}}><ChevronRight size={18}/></button></div>{weekDays.map(date=><div key={date} className="mb-2 rounded-lg border bg-white p-3"><div className="flex items-center justify-between"><button type="button" className="font-medium text-sm text-blue-800" onClick={()=>setSelectedDay(date)}>{new Date(date+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}</button>{date===today&&<span className="text-xs text-blue-700">Today</span>}</div><div className="mt-2 space-y-1">{members.map(person=>{const entry=resolveScheduleDay(schedule,presence,person.id,date),cat=SCHEDULE_CATEGORIES.find(c=>c[0]===entry?.status),editable=canEdit&&(person.id===user.id||isAdminEditor)&&(!isWeekend(date)||weekendsByPerson.get(person.id)?.has(date));return <button key={person.id} type="button" disabled={!editable} onClick={()=>onEdit(date,date,entry?.status||'',person.id)} className="flex w-full items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-2 text-left text-xs enabled:hover:bg-blue-50"><span className="truncate">{person.name}</span><span className="inline-flex shrink-0 items-center gap-1"><span className="size-2.5 rounded-sm" style={{backgroundColor:cat?.[2]||'#e2e8f0'}}/>{cat?.[1]||(isWeekend(date)?'Weekend':OFF_PROJECT_LABEL)}</span></button>;})}</div></div>)}</section>}
     <div ref={viewport} hidden={agenda} onScroll={extendTimeline} onCopy={copySelection} onPaste={pasteSelection} onKeyDown={handleCalendarKey}
       onPointerUp={()=>{dragAnchor.current=null;dragPerson.current=null;}} onPointerCancel={()=>{dragAnchor.current=null;dragPerson.current=null;}} onPointerLeave={()=>{dragAnchor.current=null;dragPerson.current=null;}}
@@ -371,7 +376,6 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
               style={selected?{backgroundColor:'#DBEAFE',boxShadow:'inset 0 1px #2563EB, inset 0 -1px #2563EB'}:cellStyle} key={date}
               onPointerEnter={editable?event=>{
                 if (canEdit&&event.pointerType==='mouse'&&event.buttons===1&&dragAnchor.current&&dragPerson.current===person.id) {
-                  selectionBeforeClick.current=null;
                   setSelection({anchor:dragAnchor.current,end:date});
                 }
               }:undefined}><button
@@ -387,21 +391,11 @@ export default function Schedule({countryTrips,countryLimited,month,setMonth,peo
               style={{backgroundColor:weekend?WEEKEND_COLOR:category?.[2]||'transparent',opacity:category&&!categories.includes(category[0])?0.2:1,cursor:editable?undefined:'default'}}
               onMouseDown={event=>{
                 if (!canEdit||event.button!==0) return;
-                // The first click selects one cell. Retain the original range for a double-click.
-                if (event.detail===1) selectionBeforeClick.current=selected?{date,selection,start,end,personId:person.id}:null;
                 dragPerson.current=person.id;
                 dragAnchor.current=event.shiftKey&&person.id===editUserId&&start?selection.anchor:date;
                 selectDate(date,event.shiftKey,date,person.id);
               }}
-              onClick={event=>{if (canEdit&&event.nativeEvent.pointerType!=='mouse') selectDate(date,event.shiftKey,date,person.id);}}
-              onDoubleClick={()=>{
-                const previous=selectionBeforeClick.current;
-                selectionBeforeClick.current=null;
-                if (previous?.date===date&&previous.personId===person.id) {
-                  setSelection(previous.selection);
-                  openDateRange(previous.start,previous.end,person.id);
-                } else openDateRange(date,date,person.id);
-              }}
+              onClick={event=>{if (canEdit&&(event.detail===0||event.nativeEvent.pointerType==='touch'||event.nativeEvent.pointerType==='pen')) selectDate(date,event.shiftKey,date,person.id);}}
               onKeyDown={event=>moveSelection(event,date,person.id)}
             >{weekend?null:category?(showCodes?category[3]:null):null}</button></td>;
           })}

@@ -19,3 +19,9 @@ test('quick schedule editing reuses original mutation and mobile agenda, focused
  assert.ok(source('app/ExternalCalendar.jsx').includes("country!=='ALL'&&r.country==='ALL'"));
  assert.ok(source('app/ScheduleCategorySelect.jsx').includes('Restore default'));
 });
+
+test('Schedule uses a contextual category menu instead of double click',()=>{
+ const s=source('app/Schedule.jsx');
+ assert.ok(!s.includes('onDoubleClick'));assert.ok(!s.includes('Double-click'));
+ assert.ok(s.includes('Set category'));assert.ok(s.includes('selectedDates.length===0&&<div'));
+});
