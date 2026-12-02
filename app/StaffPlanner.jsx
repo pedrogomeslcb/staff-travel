@@ -414,13 +414,23 @@ export default function StaffPlanner({mode='demo',initialUser=null,loginName='',
   const departureOptions=Object.entries(references?.flights||{})
     .filter(([,flight])=>String(flight.origin||'').trim().toUpperCase()==='NBJ')
     .sort(([a],[b])=>a.localeCompare(b));
-  const flightInput=(label,key,options)=><label className="block text-xs text-slate-600">{label}
-    <input className={input+' mt-1'} required list={key+'-flight-options'} maxLength={80}
-      autoComplete="off" value={trip[key]} onChange={e=>change(key,e.target.value)}
-      placeholder="Type a flight or select from the list"/>
-    <datalist id={key+'-flight-options'}>{options.map(([number,flight])=>
-      <option value={number} key={number} label={number+' · '+flight.origin+' → '+flight.destination}/>)}</datalist>
-  </label>;
+  // Native selects work on touch devices without relying on datalist/keyboard suggestions.
+  const flightInput=(label,key,options)=><div className="min-w-0 space-y-2">
+    <label className="block text-xs text-slate-600">{label}
+      <input className={input+' mt-1 min-w-0 text-base sm:text-sm'} required maxLength={80}
+        autoComplete="off" autoCapitalize="characters" spellCheck={false} value={trip[key]} onChange={e=>change(key,e.target.value)}
+        placeholder="e.g. LH560"/>
+    </label>
+    <label className="block text-xs text-slate-600">Saved flights
+      <select aria-label={key==='outFlight'?'Select saved arrival flight':'Select saved departure flight'}
+        className={input+' mt-1 min-w-0 text-base sm:text-sm'} disabled={!options.length}
+        value={options.some(([number])=>number===trip[key])?trip[key]:''}
+        onChange={e=>{if(e.target.value)change(key,e.target.value);}}>
+        <option value="" disabled>{options.length?'Choose a flight':references?'No saved flights':'Loading saved flights…'}</option>
+        {options.map(([number,flight])=><option key={number} value={number}>{number} · {flight.origin} → {flight.destination}</option>)}
+      </select>
+    </label>
+  </div>;
   const fixed=(label,value)=><label className="block text-xs text-slate-600">{label}<input readOnly className={input+' mt-1 bg-slate-50'} value={value}/></label>;
   const date=(label,key)=><DateField label={label} value={trip[key]} calendarReference={tripCalendarReference(trip,key)} onChange={v=>change(key,v)}/>;
   const time=(label,key)=><TimeField label={label} value={trip[key]} onChange={v=>change(key,v)}/>;

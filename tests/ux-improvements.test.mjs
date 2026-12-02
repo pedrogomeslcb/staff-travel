@@ -45,3 +45,20 @@ test('hotel progress replaces duplicate Requested checkbox and keeps automatic s
  assert.ok(o.includes('Boolean(trip.hotelRequested||trip.confirmationNumber)'));
  assert.ok(s.includes("onConfirmation={canManageRequest(user,t)?")&&s.includes("id={'hotel-confirmation-'+t.id}"));
 });
+
+test('flight picker exposes native selects for both legs and preserves free text and catalog autofill',async()=>{
+ const s=source('app/StaffPlanner.jsx');
+ assert.ok(!s.includes('<datalist')&&!s.includes('list={key+'));
+ assert.ok(s.includes('Select saved arrival flight')&&s.includes('Select saved departure flight'));
+ assert.ok(s.includes("flightInput('Flight number','outFlight',arrivalOptions)")&&s.includes("flightInput('Flight number','returnFlight',departureOptions)"));
+ assert.ok(s.includes('required maxLength={80}')&&s.includes('value={trip[key]} onChange={e=>change(key,e.target.value)}'));
+ assert.ok(s.includes('if(e.target.value)change(key,e.target.value)'));
+ assert.ok(s.includes("destination||'').trim().toUpperCase()==='NBJ'")&&s.includes("origin||'').trim().toUpperCase()==='NBJ'"));
+ const {changeTrip,blank}=await import('../lib/planner.mjs');
+ const catalog={LH560:{origin:'FRA',destination:'NBJ',arrival:'06:20'},LH561:{origin:'NBJ',destination:'FRA',departure:'22:55'}};
+ const arrival=changeTrip({...blank},'outFlight','LH560',catalog);
+ assert.deepEqual([arrival.outFlight,arrival.outOrigin,arrival.outDestination,arrival.outTime],['LH560','FRA','NBJ','06:20']);
+ const departure=changeTrip(arrival,'returnFlight','LH561',catalog);
+ assert.deepEqual([departure.returnFlight,departure.returnOrigin,departure.returnDestination,departure.returnTime],['LH561','NBJ','FRA','22:55']);
+ assert.equal(changeTrip(departure,'outFlight','XX123',catalog).outFlight,'XX123');
+});
