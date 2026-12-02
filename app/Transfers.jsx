@@ -1,12 +1,13 @@
 'use client';
 
 import {useId,useState} from 'react';
-import {ChevronRight,X,Plane,Car,Users,CalendarDays,AlertCircle,CheckCircle2} from 'lucide-react';
+import {ChevronRight,X,Plane,Car,Users,AlertCircle,CheckCircle2,SlidersHorizontal} from 'lucide-react';
 import {display,iso} from '../lib/planner.mjs';
 import {DRIVERS,TRANSFER_STATUSES} from '../lib/transfers.mjs';
 import {useViewPreference,formatDate} from './view-preferences';
 import {buildTransferPlan,transferOverview,transferGroupState} from '../lib/transfer-plan.mjs';
 import Dialog from './Dialog';
+import {Popover,PopoverTrigger,PopoverContent} from '@/components/ui/popover';
 
 const input='w-full border border-slate-300 rounded-lg p-2.5 bg-white text-sm text-slate-800';
 const routes={arrival:'Airport → hotel',return:'Hotel → airport'};
@@ -29,18 +30,23 @@ function TransferSlot({group,expanded,onToggle,isAdmin,busy,onEdit,onAllocate,on
   const flight=group.flights.length===1?group.flights[0]:group.flights.length>1?group.flights.length+' flights':'Flight to confirm';
   const canAssign=isAdmin&&group.people>0&&group.assignable;
   const state=transferGroupState(group);
-  return <article aria-label={(group.time||'Time to confirm')+' · '+route} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-    <div className="grid gap-3 p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="min-w-0">
-        <h4><button type="button" aria-expanded={expanded} aria-controls={passengersId} onClick={onToggle} className="flex w-full items-center gap-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-blue-700">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-800">{arrival?<Plane size={19} aria-hidden="true"/>:<Car size={19} aria-hidden="true"/>}</span>
-          <span className="min-w-0 flex-1"><span className="block text-lg font-semibold tabular-nums leading-tight text-slate-900">{group.time||'TBD'} <span className="text-sm font-medium text-slate-700">{route}</span></span><span className="mt-1 block break-words text-xs text-slate-500">{[flight,group.airport,!arrival&&visibleHotel(group.hotel)].filter(Boolean).join(' · ')}</span></span>
-          <ChevronRight size={17} aria-hidden="true" className={'shrink-0 text-slate-400 transition-transform '+(expanded?'rotate-90':'')}/>
-        </button></h4>
-        <div className="mt-3 flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700"><Users size={14} aria-hidden="true"/>{personLabel(group.people||group.totalPeople)}</span><StatusPill state={state}/>{group.unseated>0&&<span className="text-xs font-medium text-amber-800">{seatLabel(group.unseated)} needed</span>}{!group.unseated&&group.attention>0&&<span className="text-xs text-amber-800">{group.attention} to review</span>}</div>
-      </div>
+  const names=[...new Set(group.entries.filter(entry=>!['completed','canceled'].includes(entry.transfer.status)).map(entry=>entry.trip.person))];
+  const visibleNames=names.slice(0,2).join(', ')+(names.length>2?' +'+(names.length-2):'');
+  return <article aria-label={(group.time||'Time to confirm')+' · '+route} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div className="flex flex-wrap items-center gap-2 p-3 sm:flex-nowrap">
+      <button type="button" aria-expanded={expanded} aria-controls={passengersId} onClick={onToggle} className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-lg text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-700 sm:grid-cols-[4.2rem_minmax(8rem,1.2fr)_minmax(7rem,1fr)_minmax(6rem,0.85fr)_auto] sm:gap-3">
+        <span className="flex flex-col items-start justify-center gap-1"><span className="text-lg font-semibold tabular-nums text-slate-900">{group.time||'TBD'}</span><span className={'inline-flex items-center gap-1 text-[10px] font-semibold '+(arrival?'text-blue-800':'text-slate-600')}>{arrival?<Plane size={12} aria-hidden="true"/>:<Car size={12} aria-hidden="true"/>}{arrival?'Arrival':'Pickup'}</span></span>
+        <span className="min-w-0"><span className="block text-sm font-semibold text-slate-900">{route}</span><span className="mt-0.5 block break-words text-xs text-slate-500">{[flight,group.airport,!arrival&&visibleHotel(group.hotel)].filter(Boolean).join(' · ')}</span><span className="mt-1 block text-xs text-slate-600 sm:hidden">{personLabel(group.people||group.totalPeople)} · {group.drivers.map(d=>d.name).join(', ')||'No driver'}</span></span>
+        <span className="hidden min-w-0 sm:block"><span className="flex items-center gap-1.5 text-xs font-medium text-slate-800"><Users size={14} aria-hidden="true"/>{personLabel(group.people||group.totalPeople)}</span>{visibleNames&&<span className="mt-0.5 block truncate text-xs text-slate-500" title={visibleNames}>{visibleNames}</span>}</span>
+        <span className="hidden min-w-0 sm:block"><span className="block truncate text-xs font-medium text-slate-800" title={group.drivers.map(d=>d.name).join(', ')}>{group.drivers.map(d=>d.name).join(', ')||(group.people?'Awaiting driver':'No driver')}</span>{group.unseated>0&&<span className="mt-0.5 block text-xs text-amber-800">{seatLabel(group.unseated)} needed</span>}</span>
+        <span className="flex items-center gap-2"><StatusPill state={state}/><ChevronRight size={16} aria-hidden="true" className={'hidden shrink-0 text-slate-400 transition-transform sm:block '+(expanded?'rotate-90':'')}/></span>
+      </button>
+      {canAssign&&<button type="button" disabled={busy} className={control+' shrink-0 '+(group.drivers.length?'text-blue-700':'border-blue-200 bg-blue-50 text-blue-800')} onClick={()=>onAllocate(group)}>{group.drivers.length?'Edit drivers':'Assign drivers'}</button>}
+    </div>
+    <div id={passengersId} hidden={!expanded} className="border-t border-slate-200 bg-slate-50/60 p-3 sm:p-4">
+      {expanded&&<div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="min-w-0 rounded-lg border border-slate-100 bg-slate-50 p-3">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600"><Car size={14} aria-hidden="true"/>Driver allocation</p>{canAssign&&<button type="button" disabled={busy} className={control+' text-blue-700'} onClick={()=>onAllocate(group)}>{group.drivers.length?'Edit drivers':'Assign drivers'}</button>}</div>
+        <h4 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-600"><Car size={14} aria-hidden="true"/>Driver allocation</h4>
         {group.drivers.length>0?<ul aria-label="Allocated drivers" className="grid gap-2">
           {group.drivers.map(driver=><li key={driver.id} className="flex items-start justify-between gap-2 rounded-md border bg-white px-3 py-2">
             <div className="min-w-0"><p className="break-words text-sm font-semibold text-slate-900">{driver.name}{driver.licensePlate&&<span className="ml-2 text-xs font-normal text-slate-500">{driver.licensePlate}</span>}</p>
@@ -53,11 +59,9 @@ function TransferSlot({group,expanded,onToggle,isAdmin,busy,onEdit,onAllocate,on
         </ul>:<p className={'text-xs '+(group.people>0?'text-amber-800':'text-slate-500')}>{group.people>0?'Awaiting driver':'No driver allocated'}</p>}
         {isAdmin&&group.people>0&&!group.assignable&&<p className="mt-2 text-xs text-slate-500">Confirm trip details to assign drivers.</p>}
       </div>
-    </div>
-    <div className="border-t border-slate-100">
-      <button type="button" aria-expanded={expanded} aria-controls={passengersId} onClick={onToggle} className="flex w-full items-center justify-between gap-2 bg-slate-50/60 px-4 py-2.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-blue-700"><span>Passenger details</span><span className="inline-flex items-center gap-1 text-blue-700">{expanded?'Hide details':'Show details'}<ChevronRight size={14} aria-hidden="true" className={expanded?'rotate-90':''}/></span></button>
-      <div id={passengersId} hidden={!expanded}>
-        {expanded&&<ul aria-label="Passengers" className="divide-y border-t border-slate-100">
+      <div className="min-w-0 rounded-lg border border-slate-200 bg-white">
+        <h4 className="flex items-center gap-1.5 border-b px-3 py-2.5 text-xs font-semibold text-slate-600"><Users size={14} aria-hidden="true"/>Passengers · {group.totalPeople}</h4>
+        <ul aria-label="Passengers" className="divide-y">
           {group.entries.map(entry=>{
             const {transfer}=entry;
             const statusKey=['to_arrange','assigned'].includes(transfer.status)?(entry.seated?'assigned':'to_arrange'):transfer.status;
@@ -68,39 +72,40 @@ function TransferSlot({group,expanded,onToggle,isAdmin,busy,onEdit,onAllocate,on
               {isAdmin&&<button type="button" disabled={busy} className={control+' text-blue-700'} aria-label={'Edit status: '+entry.trip.person+' · '+route} onClick={()=>onEdit(entry)}>Edit status</button>}
             </li>;
           })}
-        </ul>}
+        </ul>
       </div>
+      </div>}
     </div>
   </article>;
 }
-function Metric({icon:Icon,label,value,attention=false}){
-  return <div className="rounded-lg border border-slate-200 bg-white p-3"><p className="flex items-center gap-2 text-xs font-medium text-slate-600"><Icon size={16} aria-hidden="true"/>{label}</p><p className={'mt-2 text-2xl font-semibold tabular-nums '+(attention&&value>0?'text-amber-800':'text-slate-900')}>{value}</p></div>;
+function Metric({label,value,attention=false}){
+  return <div className="min-w-0 px-3 py-2 sm:px-4"><p className="text-xs text-slate-600">{label}</p><p className={'mt-0.5 text-xl font-semibold tabular-nums '+(attention&&value>0?'text-amber-800':'text-slate-900')}>{value}</p></div>;
 }
 
 export default function Transfers({trips,allocations,drivers=DRIVERS,user,busy,onSave,onAllocate,passengersShared=true,focusKey=null,onClearFocus,onBackToAdmin}) {
   const [editing,setEditing]=useState(null),[allocation,setAllocation]=useState(null),[error,setError]=useState('');
   const [direction,setDirection]=useViewPreference(user.id,'transfer-direction','all'),[period,setPeriod]=useViewPreference(user.id,'transfer-period','upcoming'),[includeCanceled,setIncludeCanceled]=useViewPreference(user.id,'transfer-canceled',false);
-  const [expandedDays,setExpandedDays]=useState({}),[expandedSlots,setExpandedSlots]=useState({});
-  const [expansionMode,setExpansionMode]=useState('auto'),dayIdPrefix=useId();
+  const [expandedSlots,setExpandedSlots]=useState({}),[attentionOnly,setAttentionOnly]=useState(false);
+  const [expansionMode,setExpansionMode]=useState('auto');
   const today=iso(new Date()),fullPlan=buildTransferPlan(trips,{direction:focusKey?'all':direction,period:focusKey?'all':period,today,includeCanceled:focusKey||includeCanceled?true:false,allocations,drivers});
   const focusedGroup=focusKey?fullPlan.days.flatMap(day=>day.groups).find(group=>group.key===focusKey):null;
   const plan=focusKey?(focusedGroup?{days:[{date:focusedGroup.date,groups:[focusedGroup],people:focusedGroup.people,arrivals:focusedGroup.leg==='arrival'?focusedGroup.people:0,pickups:focusedGroup.leg==='return'?focusedGroup.people:0}],people:focusedGroup.people,attention:focusedGroup.attention}:{days:[],people:0,attention:0}):fullPlan;
   const overview=transferOverview(plan);
-  const nearestDay=plan.days.reduce((best,day)=>{
+  const isAdmin=user.role==='admin';
+  const visibleDays=plan.days.map(day=>({...day,groups:day.groups.filter(group=>!isAdmin||!attentionOnly||focusKey||transferGroupState(group)==='attention')})).filter(day=>day.groups.length);
+  const nearestDay=visibleDays.reduce((best,day)=>{
     if(!day.date)return best;
     const distance=Math.abs(Date.parse(day.date+'T12:00:00Z')-Date.parse(today+'T12:00:00Z'));
     const bestDistance=best?Math.abs(Date.parse(best.date+'T12:00:00Z')-Date.parse(today+'T12:00:00Z')):Infinity;
     return distance<bestDistance?day:best;
   },null);
   const nearestSlotKey=nearestDay?.groups.find(group=>group.entries.some(entry=>entry.trip.userId===user.id))?.key??nearestDay?.groups[0]?.key;
-  const isExpandedDay=date=>expandedDays[date]??(expansionMode==='all'||(expansionMode==='auto'&&date===nearestDay?.date));
   const isExpandedSlot=key=>expandedSlots[key]??(expansionMode==='all'||(expansionMode==='auto'&&key===nearestSlotKey));
   function setAllExpanded(value){
     setExpansionMode(value?'all':'none');
-    setExpandedDays({});
     setExpandedSlots({});
   }
-  const isAdmin=user.role==='admin',multiple=allocation?.group.people>3;
+  const multiple=allocation?.group.people>3;
   const selectedSeats=drivers.reduce((sum,driver)=>sum+(allocation?.driverIds.includes(driver.id)?driver.capacity:0),0);
   function open(entry) {setEditing({...entry,status:entry.transfer.status});setError('');}
   function openAllocation(group) {
@@ -129,57 +134,42 @@ export default function Transfers({trips,allocations,drivers=DRIVERS,user,busy,o
   }
   return <div className="space-y-4">
     {focusKey&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white px-4 py-3 text-sm"><span>Selected transfer</span><div className="flex gap-3"><button type="button" className="text-blue-700" onClick={onBackToAdmin}>Back</button><button type="button" className="text-blue-700" onClick={onClearFocus}>Show all transfers</button></div></div>}
-    <section className="space-y-3 rounded-xl border bg-white p-4" aria-label={isAdmin?'Transfer plan overview':'Transfer filters'}>
-      {isAdmin&&<><div><h2 className="text-base font-semibold text-slate-900">Transfer plan</h2><p className="mt-1 text-xs text-slate-500">{focusKey?'Selected transfer':period==='upcoming'?'Upcoming':'All dates'}</p></div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-        <Metric icon={CalendarDays} label="Transfer days" value={overview.days}/>
-        <Metric icon={Car} label="Active groups" value={overview.active}/>
-        <Metric icon={Users} label="People to transport" value={plan.people}/>
-        <Metric icon={AlertCircle} label="Groups needing attention" value={overview.attention} attention/>
-      </div></>}
+    <section className="space-y-3" aria-label={isAdmin?'Transfer plan overview':'Transfer filters'}>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-xl font-semibold text-slate-900">Transfers</h2><p className="mt-0.5 text-xs text-slate-500">Local times · Flight arrival / hotel pickup</p></div></div>
+      {isAdmin&&<div className="grid grid-cols-3 divide-x divide-slate-200 rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="Transfer plan metrics">
+        <Metric label="Active transfers" value={overview.active}/>
+        <Metric label="People to transport" value={plan.people}/>
+        <Metric label="Needs attention" value={overview.attention} attention/>
+      </div>}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-md bg-slate-100 p-0.5" aria-label="Date range">
-          {[['upcoming','Upcoming'],['all','All dates']].map(([value,label])=><button key={value} aria-pressed={period===value} className={'rounded px-2.5 py-1.5 text-xs font-medium '+(period===value?'bg-white text-blue-800 shadow-sm':'text-slate-600')} onClick={()=>{if(focusKey)onClearFocus();setPeriod(value);}}>{label}</button>)}
+        <div className="flex rounded-lg bg-slate-100 p-1" aria-label="Date range">
+          {[['upcoming','Upcoming'],['all','All dates']].map(([value,label])=><button type="button" key={value} aria-pressed={period===value} className={'rounded-md px-3 py-1.5 text-xs font-medium '+(period===value?'bg-white text-blue-800 shadow-sm':'text-slate-600')} onClick={()=>{if(focusKey)onClearFocus();setPeriod(value);}}>{label}</button>)}
         </div>
-        <select aria-label="Transfer direction" className="rounded-md border bg-white px-2 py-1.5 text-xs text-slate-700" value={direction} onChange={event=>{if(focusKey)onClearFocus();setDirection(event.target.value);}}>
-          <option value="all">All transfers</option><option value="arrival">Arrivals</option><option value="return">Hotel pickups</option>
-        </select>
-        <label className="flex items-center gap-1.5 px-1 text-xs text-slate-600"><input type="checkbox" checked={includeCanceled} onChange={e=>setIncludeCanceled(e.target.checked)}/>Include canceled</label>
+        {isAdmin&&!focusKey&&<button type="button" aria-pressed={attentionOnly} className={'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium '+(attentionOnly?'border-amber-300 bg-amber-100 text-amber-900':'bg-white text-slate-700')} onClick={()=>setAttentionOnly(v=>!v)}><AlertCircle size={14} aria-hidden="true"/>Needs attention{overview.attention>0?' · '+overview.attention:''}</button>}
+        <Popover><PopoverTrigger className={control+' inline-flex items-center gap-1.5'}><SlidersHorizontal size={14} aria-hidden="true"/>Filters{direction!=='all'||includeCanceled?' · '+(Number(direction!=='all')+Number(includeCanceled)):''}</PopoverTrigger><PopoverContent align="start" className="w-56 space-y-3 bg-white p-3" aria-label="Transfer filters">
+          <label className="block text-xs text-slate-600">Direction<select aria-label="Transfer direction" className={input+' mt-1'} value={direction} onChange={event=>{if(focusKey)onClearFocus();setDirection(event.target.value);}}><option value="all">All transfers</option><option value="arrival">Arrivals</option><option value="return">Hotel pickups</option></select></label>
+          <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={includeCanceled} onChange={e=>setIncludeCanceled(e.target.checked)}/>Include canceled</label>
+          <button type="button" className="text-xs font-medium text-blue-700" onClick={()=>{setDirection('all');setIncludeCanceled(false);setAttentionOnly(false);}}>Reset filters</button>
+        </PopoverContent></Popover>
         <div className="ml-auto flex items-center gap-1.5">
-          <button type="button" disabled={!plan.days.length} onClick={()=>setAllExpanded(true)} className="rounded-md border px-2.5 py-1.5 text-xs text-blue-700 hover:bg-blue-50 disabled:opacity-50">Expand all</button>
-          <button type="button" disabled={!plan.days.length} onClick={()=>setAllExpanded(false)} className="rounded-md border px-2.5 py-1.5 text-xs text-blue-700 hover:bg-blue-50 disabled:opacity-50">Collapse all</button>
+          <button type="button" disabled={!visibleDays.length} onClick={()=>setAllExpanded(true)} className="rounded-md px-2 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50">Expand all</button>
+          <button type="button" disabled={!visibleDays.length} onClick={()=>setAllExpanded(false)} className="rounded-md px-2 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50">Collapse all</button>
         </div>
       </div>
-      <p className="text-xs text-slate-500">Local times · Flight arrival / hotel pickup.</p>
     </section>
     {!passengersShared&&user.role!=='admin'&&<p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Shared passenger details are not enabled yet. An admin must run supabase/transfer-copassengers.sql in Supabase SQL Editor.</p>}
     {error&&!editing&&!allocation&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+    {attentionOnly&&isAdmin&&!focusKey&&plan.days.length>0&&!visibleDays.length&&<div className="rounded-xl border bg-white p-6 text-center text-sm text-slate-600">No transfers need attention. <button type="button" className="font-medium text-blue-700" onClick={()=>setAttentionOnly(false)}>Show all transfers</button></div>}
     {!plan.days.length&&<div className="bg-white border rounded-xl p-10 text-center"><p className="font-medium text-slate-700">{trips.length?'No transfers match these filters.':'No transfers yet.'}</p><p className="text-sm text-slate-500 mt-2">{trips.length?'Try All dates or another transfer direction.':'Create a hotel request to add arrival and return transfers.'}</p>{trips.length>0&&<button className="text-sm text-blue-700 mt-4" onClick={()=>{if(focusKey)onClearFocus();else{setPeriod('all');setDirection('all');setIncludeCanceled(true);}}}>Show all transfers</button>}</div>}
-    <div className="space-y-3" aria-label="Transfers by day">
-      {plan.days.map((day,index)=>{
-        const expanded=isExpandedDay(day.date),slotsId=dayIdPrefix+'-'+(day.date||'undated');
+    <div className="space-y-4" aria-label="Transfers by day">
+      {visibleDays.map(day=>{
         const pending=day.groups.filter(group=>transferGroupState(group)==='attention').length;
-        const counts=[
-          day.arrivals>0&&`${day.arrivals} arriving`,
-          day.pickups>0&&`${day.pickups} returning`,
-        ].filter(Boolean);
-        return <section key={day.date||'undated'} className="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label={day.date?`Transfers on ${formatDate(day.date)}`:'Transfers with date to confirm'}>
-          <h3>
-            <button type="button" aria-expanded={expanded} aria-controls={slotsId}
-              className={'flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-white px-4 py-3.5 text-left hover:bg-slate-50 '+(expanded?'rounded-t-lg':'rounded-lg')}
-              onClick={()=>setExpandedDays(previous=>({...previous,[day.date]:!expanded}))}>
-              <span className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
-                <ChevronRight aria-hidden="true" className={'size-4 shrink-0 '+(expanded?'rotate-90':'')}/>
-                <span className="font-semibold text-slate-900">{day.date?<time dateTime={day.date}>{formatDate(day.date)}</time>:'Date to confirm'}</span>
-                {day.date&&<span>{weekday(day.date)}</span>}
-                {day.date===today&&<span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800">Today</span>}
-              </span>
-              <span className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-600">{counts.length>0?<span>{counts.join(' · ')}</span>:<span>No passengers to transport</span>}{pending>0&&<span className="rounded-md bg-amber-50 px-2 py-1 text-amber-900">{pending} {pending===1?'group':'groups'} to review</span>}</span>
-            </button>
-          </h3>
-          <div id={slotsId} hidden={!expanded} className="space-y-3 border-t bg-slate-50/60 p-3 sm:p-4">
-            {day.groups.map(group=><TransferSlot key={group.key} group={group} expanded={isExpandedSlot(group.key)} onToggle={()=>setExpandedSlots(previous=>({...previous,[group.key]:!isExpandedSlot(group.key)}))} isAdmin={isAdmin} busy={busy} onEdit={open} onAllocate={openAllocation} onRemove={removeDriver}/>)}
+        return <section key={day.date||'undated'} aria-label={day.date?'Transfers on '+formatDate(day.date):'Transfers with date to confirm'}>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+            <h3 className="flex flex-wrap items-baseline gap-2 text-sm font-semibold text-slate-900">{day.date?<time dateTime={day.date}>{formatDate(day.date)}</time>:'Date to confirm'}{day.date&&<span className="text-xs font-normal text-slate-500">{weekday(day.date)}</span>}{day.date===today&&<span className="rounded-md bg-blue-100 px-2 py-0.5 text-xs text-blue-800">Today</span>}</h3>
+            <span className="text-xs text-slate-500">{day.groups.length} {day.groups.length===1?'transfer':'transfers'}{pending>0&&<span className="ml-2 font-medium text-amber-800">· {pending} to review</span>}</span>
           </div>
+          <div className="space-y-2">{day.groups.map(group=><TransferSlot key={group.key} group={group} expanded={isExpandedSlot(group.key)} onToggle={()=>setExpandedSlots(previous=>({...previous,[group.key]:!isExpandedSlot(group.key)}))} isAdmin={isAdmin} busy={busy} onEdit={open} onAllocate={openAllocation} onRemove={removeDriver}/>)}</div>
         </section>;
       })}
     </div>

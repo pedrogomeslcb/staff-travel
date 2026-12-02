@@ -9,12 +9,15 @@ test('overview counts groups, including undated attention, without counting pass
  assert.deepEqual(transferOverview({days:[]}),{days:0,active:0,attention:0});
 });
 
-test('only admins see the transfer plan summary; filters and transfer details remain available',()=>{
+test('only admins see the transfer metrics and attention filter; everyone retains the chronological transfer agenda',()=>{
  const jsx=readFileSync(new URL('../app/Transfers.jsx',import.meta.url),'utf8');
- const summary=jsx.match(/\{isAdmin&&<>\s*<div><h2[\s\S]*?<\/div><\/>\}/)?.[0];
+ const summary=jsx.match(/\{isAdmin&&<div[^>]*aria-label="Transfer plan metrics">[\s\S]*?<\/div>\}/)?.[0];
  assert.ok(summary);
- for(const label of ['Transfer plan','Transfer days','Active groups','People to transport','Groups needing attention'])assert.ok(summary.includes(label));
- assert.ok(!summary.includes('Expand all'));
+ for(const label of ['Active transfers','People to transport','Needs attention'])assert.ok(summary.includes(label));
  assert.ok(jsx.includes("const isAdmin=user.role==='admin'"));
  assert.ok(jsx.includes('aria-label="Transfers by day"'));
+ assert.ok(jsx.includes('visibleDays.map(day=>')&&jsx.includes("transferGroupState(group)==='attention'"));
+ assert.ok(jsx.includes('aria-expanded={expanded}')&&jsx.includes('onAllocate(group)')&&jsx.includes('onEdit(entry)')&&jsx.includes('onRemove(group,driver.id)'));
+ assert.ok(jsx.includes('nearestSlotKey')&&jsx.includes('Expand all')&&jsx.includes('Collapse all'));
+ assert.ok(!jsx.includes('isExpandedDay')&&!jsx.includes('Passenger details</span>'));
 });
