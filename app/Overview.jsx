@@ -13,9 +13,18 @@ export function hotelStatus(t){
   if(t.hotelRequested)return ['Booking requested','bg-blue-50 text-blue-800'];
   return ['Submitted · awaiting hotel request','bg-amber-50 text-amber-900'];
 }
-export function HotelProgress({trip}){
-  const confirmed=Boolean(trip.confirmationNumber&&!trip.needsReview),requested=Boolean(trip.hotelRequested||trip.confirmationNumber),step=confirmed?2:requested?1:0;
-  return <div className="mt-3 rounded-lg border bg-slate-50 p-3" aria-label="Hotel booking progress"><div className="grid grid-cols-3 gap-1">{['Submitted','Requested','Confirmed'].map((label,i)=><div key={label} className="flex items-center gap-1.5 text-xs font-medium"><span className={i<=step?'text-emerald-700':'text-slate-400'}>{i<=step?<CheckCircle2 size={16}/>:<Circle size={16}/>}</span><span>{label}</span></div>)}</div><p className="mt-2 text-xs text-slate-600">{trip.needsReview?'Changes require reconfirmation.':confirmed?'Hotel confirmation recorded.':requested?'Awaiting hotel confirmation.':'Awaiting request to hotel.'}</p></div>;
+export function HotelProgress({trip,onRequested,onConfirmation,busy=false}){
+  const confirmed=Boolean(trip.confirmationNumber&&!trip.needsReview),requested=Boolean(trip.hotelRequested||trip.confirmationNumber);
+  const stepIcon=checked=><span className={checked?'text-emerald-700':'text-slate-400'} aria-hidden="true">{checked?<CheckCircle2 size={19}/>:<Circle size={19}/>}</span>;
+  const stepClass='flex min-h-9 items-center gap-1.5 rounded-md px-1.5 text-left text-xs font-medium sm:text-sm';
+  return <div className="mt-3 rounded-lg border bg-slate-50 p-3" aria-label="Hotel booking progress">
+    <div className="grid grid-cols-3 gap-1">
+      <div className={stepClass} aria-label="Submitted, completed">{stepIcon(true)}<span>Submitted</span></div>
+      {onRequested?<button type="button" aria-pressed={requested} aria-label={'Requested: '+trip.person} disabled={busy||Boolean(trip.confirmationNumber)} title={trip.confirmationNumber?'A confirmation number is already recorded.':requested?'Mark as not requested':'Mark as requested'} onClick={()=>onRequested(!requested)} className={stepClass+' hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed'}>{stepIcon(requested)}<span>Requested</span></button>:<div className={stepClass} aria-label={'Requested, '+(requested?'completed':'pending')}>{stepIcon(requested)}<span>Requested</span></div>}
+      {onConfirmation?<button type="button" disabled={busy} onClick={onConfirmation} aria-label={'Confirmed, '+(confirmed?'completed':'pending')+'. Edit confirmation number'} title="Edit confirmation number" className={stepClass+' hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed'}>{stepIcon(confirmed)}<span>Confirmed</span></button>:<div className={stepClass} aria-label={'Confirmed, '+(confirmed?'completed':'pending')}>{stepIcon(confirmed)}<span>Confirmed</span></div>}
+    </div>
+    <p className="mt-1 text-xs text-slate-600">{trip.needsReview?'Changes require reconfirmation.':confirmed?'Hotel confirmation recorded.':requested?'Awaiting hotel confirmation.':'Awaiting request to hotel.'}</p>
+  </div>;
 }
 export function Status({value}){return <span className={'inline-block rounded-md px-2 py-1 text-xs font-medium '+value[1]}>{value[0]}</span>;}
 const secondary='rounded-lg border px-3 py-2 text-sm text-blue-700 hover:bg-blue-50 disabled:opacity-50';

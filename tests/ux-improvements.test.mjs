@@ -35,3 +35,13 @@ test('overview presents daily and annual summaries before the featured trip and 
  assert.ok(s.includes('onHotel(t.id)')&&s.includes('onTransfer(group.key)')&&s.includes('onEdit(t)'));
  assert.ok(s.includes('<details key={t.id}')&&s.includes('past.map(t=>tripCard(t))'));
 });
+
+test('hotel progress replaces duplicate Requested checkbox and keeps automatic states and permission checks',()=>{
+ const s=source('app/StaffPlanner.jsx'),o=source('app/Overview.jsx');
+ assert.ok(!s.includes('checked={t.hotelRequested===true}'));
+ assert.ok(s.includes("onRequested={user.role==='admin'?value=>markRequested(t,value):undefined}"));
+ assert.ok(o.includes('aria-pressed={requested}')&&o.includes('onRequested(!requested)'));
+ assert.ok(o.includes('stepIcon(true)')&&o.includes('Boolean(trip.confirmationNumber&&!trip.needsReview)'));
+ assert.ok(o.includes('Boolean(trip.hotelRequested||trip.confirmationNumber)'));
+ assert.ok(s.includes("onConfirmation={canManageRequest(user,t)?")&&s.includes("id={'hotel-confirmation-'+t.id}"));
+});
