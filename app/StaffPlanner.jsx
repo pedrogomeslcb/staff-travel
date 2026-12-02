@@ -545,10 +545,10 @@ export default function StaffPlanner({mode='demo',initialUser=null,loginName='',
         <section className="space-y-3 rounded-xl border p-4" aria-labelledby="trip-hotel-heading">
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 id="trip-hotel-heading" tabIndex={-1} className="font-semibold text-slate-900 outline-none">Hotel stay</h3><p className="text-xs font-medium text-blue-700" aria-live="polite">{nights!==null&&nights>0?String(nights)+(nights===1?' night':' nights'):''}</p></div>
           <div className="grid gap-3 sm:grid-cols-2">{date('Check-in date','checkin')}{date('Check-out date','checkout')}{user.role==='admin'&&editing===null
-        ?<label className="block text-xs text-slate-600">Full name<select required className={input+' mt-1'} value={requestUserId} onChange={e=>selectRequestUser(e.target.value)}>
+        ?<label className="block text-xs text-slate-600">Name<select required className={input+' mt-1'} value={requestUserId} onChange={e=>selectRequestUser(e.target.value)}>
           {requestUsers.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
         </select></label>
-        :fixed('Full name',editing!==null?trip.person||user.name:user.name)}
+        :fixed('Name',editing!==null?trip.person||user.name:user.name)}
       {field('IHG membership (optional)','membership',false)}</div>
         </section>
         <section className="space-y-3 rounded-xl border p-4" aria-labelledby="trip-transfers-heading">
