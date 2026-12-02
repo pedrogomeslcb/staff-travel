@@ -46,13 +46,13 @@ test('hotel progress replaces duplicate Requested checkbox and keeps automatic s
  assert.ok(s.includes("onConfirmation={canManageRequest(user,t)?")&&s.includes("id={'hotel-confirmation-'+t.id}"));
 });
 
-test('flight picker exposes native selects for both legs and preserves free text and catalog autofill',async()=>{
+test('flight picker uses one editable field with native suggestions and catalog autofill',async()=>{
  const s=source('app/StaffPlanner.jsx');
- assert.ok(!s.includes('<datalist')&&!s.includes('list={key+'));
- assert.ok(s.includes('Select saved arrival flight')&&s.includes('Select saved departure flight'));
+ assert.ok(s.includes('<datalist')&&s.includes("list={key+'-flight-options'}"));
+ assert.ok(!s.includes('Saved flights')&&s.includes("id={key+'-flight-options'}"));
  assert.ok(s.includes("flightInput('Flight number','outFlight',arrivalOptions)")&&s.includes("flightInput('Flight number','returnFlight',departureOptions)"));
- assert.ok(s.includes('required maxLength={80}')&&s.includes('value={trip[key]} onChange={e=>change(key,e.target.value)}'));
- assert.ok(s.includes('if(e.target.value)change(key,e.target.value)'));
+ assert.ok(s.includes('maxLength={80}')&&s.includes('value={trip[key]} onChange={e=>change(key,e.target.value)}'));
+ assert.ok(s.includes('value={number} key={number}')&&s.includes('flight.origin')&&s.includes('flight.destination'));
  assert.ok(s.includes("destination||'').trim().toUpperCase()==='NBJ'")&&s.includes("origin||'').trim().toUpperCase()==='NBJ'"));
  const {changeTrip,blank}=await import('../lib/planner.mjs');
  const catalog={LH560:{origin:'FRA',destination:'NBJ',arrival:'06:20'},LH561:{origin:'NBJ',destination:'FRA',departure:'22:55'}};
