@@ -1,9 +1,9 @@
 'use client';
 import {useEffect,useMemo,useState,useId} from 'react';
-import {CalendarDays,Plane,Hotel,Car,RefreshCw,ArrowRight,CheckCircle2,ChevronDown,Clock} from 'lucide-react';
+import {CalendarDays,Plane,Hotel,Car,RefreshCw,ArrowRight,CheckCircle2,ChevronDown,Clock,PlaneLanding,PlaneTakeoff,Users} from 'lucide-react';
 import {iso} from '../lib/planner.mjs';
 import {formatDate as display,useViewPreference} from './view-preferences';
-import {buildAdminDashboard,dashboardActions,operationsForPeriod} from '../lib/admin-dashboard.mjs';
+import {buildAdminDashboard,dashboardActions,operationsForPeriod,weeklyFlightMovements} from '../lib/admin-dashboard.mjs';
 import {activityLabels} from './TravelAudit';
 
 const link='rounded-md px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-700';
@@ -91,6 +91,41 @@ function ActionQueue({data,today,onHotel,onTransfer}){
     </>:<div className="border-t px-4 py-6 sm:px-5"><p className="flex items-center gap-2 text-sm text-slate-600">{data.transferReady||filter==='hotel'?<CheckCircle2 size={18} className="shrink-0 text-emerald-700" aria-hidden="true"/>:null}{!data.transferReady&&filter!=='hotel'?'No matching items in the available data.':filter==='all'?'No open actions.':'No open actions in this view.'}</p></div>}
   </section>;
 }
+function FlightList({label,icon:Icon,rows,today,onHotel}){
+  const arrival=label==='Arrivals';
+  return <div className="min-w-0">
+    <h4 className="flex items-center gap-2 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+      <Icon size={16} className={arrival?'text-blue-700':'text-slate-600'} aria-hidden="true"/>{label}<span className="ml-auto tabular-nums text-slate-500">{rows.length}</span>
+    </h4>
+    {rows.length?<ul className="divide-y divide-slate-100" aria-label={label}>{rows.map(m=><li key={m.id}>
+      <button type="button" onClick={()=>onHotel(m.tripId)} className={'grid w-full grid-cols-[4.3rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 text-left hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-700 '+(m.date===today?'bg-blue-50/60':m.date<today?'bg-slate-50/60':'')} aria-label={'Open '+m.name+' · '+m.kind+' · '+display(m.date)+' · '+(m.time||'Time pending')+' · '+(m.flight||'Flight pending')}>
+        <span className="min-w-0"><time dateTime={m.date} className="block text-xs font-medium text-slate-700">{new Date(m.date+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})}</time><span className="mt-0.5 block text-sm font-semibold tabular-nums text-slate-900">{m.time||'TBD'}</span>{m.date===today&&<span className="text-[10px] font-semibold text-blue-700">Today</span>}</span>
+        <span className="min-w-0 break-words text-sm font-medium text-slate-900">{m.name}</span>
+        <span className="text-right"><span className="block text-xs font-semibold text-slate-900">{m.flight||'TBD'}</span>{m.airport&&<span className="mt-0.5 block text-[11px] text-slate-500">{m.airport}</span>}</span>
+      </button>
+    </li>)}</ul>:<p className="px-3 py-3 text-xs text-slate-500">No scheduled {label.toLowerCase()}.</p>}
+  </div>;
+}
+function WeeklyOperations({data,weeks,today,scheduleReady,onHotel,onSchedule}){
+  const people=[...data.onsite].sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  return <section className="space-y-3" aria-label="Team and weekly flight movements">
+    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900"><Users size={18} className="text-blue-700" aria-hidden="true"/>Onsite today <span className="rounded-md bg-slate-100 px-2 py-0.5 text-sm tabular-nums">{scheduleReady?people.length:'—'}</span></h3>
+        <button type="button" className={link} onClick={onSchedule}>Open Schedule <ArrowRight size={13} className="inline" aria-hidden="true"/></button>
+      </div>
+      {scheduleReady?(people.length?<ul className="mt-3 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3" aria-label="Team members onsite today">{people.map(p=><li key={p.id} className="flex min-w-0 items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800"><span className="size-2 shrink-0 rounded-full bg-[#7030A0]" aria-hidden="true"/><span className="break-words">{p.name}</span></li>)}</ul>:<p className="mt-3 text-sm text-slate-500">No team members marked onsite today.</p>):<p className="mt-3 text-sm text-slate-500">Team schedule unavailable.</p>}
+    </div>
+    <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-base font-semibold text-slate-900">Flight movements</h3><p className="text-xs text-slate-500">Scheduled local flight times · Monday–Sunday</p></div>
+    <div className="grid items-start gap-3 xl:grid-cols-2">
+      {weeks.map((week,index)=><article key={week.start} className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-label={index===0?'This week':'Next week'}>
+        <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 bg-blue-50/70 px-3 py-3"><h4 className="text-sm font-semibold text-blue-900">{index===0?'This week':'Next week'}</h4><span className="text-xs text-slate-600">{display(week.start)} – {display(week.end)}</span></header>
+        <FlightList label="Arrivals" icon={PlaneLanding} rows={week.arrivals} today={today} onHotel={onHotel}/>
+        <div className="border-t border-slate-200"><FlightList label="Departures" icon={PlaneTakeoff} rows={week.departures} today={today} onHotel={onHotel}/></div>
+      </article>)}
+    </div>
+  </section>;
+}
 function TodayOperations({data,scheduleReady,onHotel,onTransfer,onSchedule,period,onPeriod}){
   const [selection,setSelection]=useState(null),detailId=useId();
   const cards=[
@@ -139,6 +174,7 @@ export default function AdminDashboard({user,repo,trips,people,schedule,presence
   const today=iso(new Date());
   const [period,setPeriod]=useViewPreference(user.id,'operations-period','today');
   const data=useMemo(()=>buildAdminDashboard({trips,transferTrips,allocations,drivers,people,schedule,presence,today}),[trips,transferTrips,allocations,drivers,people,schedule,presence,today]);
+  const weeks=useMemo(()=>weeklyFlightMovements(trips,today),[trips,today]);
   const operations=useMemo(()=>operationsForPeriod({trips,transferTrips,allocations,drivers,people,schedule,presence,today},period),[trips,transferTrips,allocations,drivers,people,schedule,presence,today,period]);
   useEffect(()=>{
     if(user.role!=='admin')return;
@@ -154,8 +190,12 @@ export default function AdminDashboard({user,repo,trips,people,schedule,presence
       <button type="button" disabled={busy||reloading||!ready} onClick={refresh} className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm text-slate-700 disabled:opacity-50"><RefreshCw size={15} aria-hidden="true"/>{reloading?'Refreshing…':'Refresh'}</button>
     </header>
     {!ready?<p role="status" className="text-sm text-slate-600">Loading workspace…</p>:<>
-      <TodayOperations data={operations} period={period} onPeriod={setPeriod} scheduleReady={scheduleReady} onHotel={onHotel} onTransfer={onTransfer} onSchedule={onSchedule}/>
+      <WeeklyOperations data={data} weeks={weeks} today={today} scheduleReady={scheduleReady} onHotel={onHotel} onSchedule={onSchedule}/>
       <ActionQueue data={data} today={today} onHotel={onHotel} onTransfer={onTransfer}/>
+      <details className="group rounded-xl border bg-white">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-slate-800 [&::-webkit-details-marker]:hidden">More operations <ChevronDown size={16} className="text-slate-500 group-open:rotate-180" aria-hidden="true"/></summary>
+        <div className="border-t p-2 sm:p-3"><TodayOperations data={operations} period={period} onPeriod={setPeriod} scheduleReady={scheduleReady} onHotel={onHotel} onTransfer={onTransfer} onSchedule={onSchedule}/></div>
+      </details>
       <ActivitySummary events={events} loading={loading} error={logError} today={today} onLogs={onLogs}/>
     </>}
   </div>;

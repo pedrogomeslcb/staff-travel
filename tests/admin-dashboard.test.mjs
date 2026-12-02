@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildAdminDashboard,dashboardActions} from '../lib/admin-dashboard.mjs';
+import {buildAdminDashboard,dashboardActions,weeklyFlightMovements} from '../lib/admin-dashboard.mjs';
 import {driverIdentity} from '../lib/driver-catalog.mjs';
 import {DRIVERS} from '../lib/transfers.mjs';
 import {buildTransferPlan,transferSlot} from '../lib/transfer-plan.mjs';
@@ -54,4 +54,22 @@ test('action queue prioritizes unresolved past dates, today and missing dates be
  assert.deepEqual(dashboardActions(tasks,today,'transfer').map(r=>r.id),['transfer','unknown']);
  assert.equal(dashboardActions(tasks,today).find(r=>r.id==='unknown').timing,'undated');
  assert.equal(tasks.request[0].id,'future');
+});
+
+test('weekly movements include Monday–Sunday and cross-year boundaries, using flight not pickup times',()=>{
+ const flights=[
+  makeTrip('monday',{outDate:'2026-12-28',outTime:'06:20',returnDate:'2027-01-03',returnTime:'22:55',pickupTime:'19:00'}),
+  makeTrip('next',{outDate:'2027-01-04',outTime:'08:15',returnDate:'2027-01-10',returnTime:'10:35'}),
+  makeTrip('early',{outDate:'2027-01-04',outTime:'07:30',returnDate:'2027-01-11'}),
+  makeTrip('cancel',{outDate:'2027-01-01',canceledAt:'2026-12-20'}),
+  makeTrip('archive',{outDate:'2027-01-01',archivedAt:'2026-12-20'}),
+  makeTrip('outside',{outDate:'2026-12-27',returnDate:'2027-01-11'}),
+ ];
+ const [current,next]=weeklyFlightMovements(flights,'2026-12-30');
+ assert.deepEqual([current.start,current.end,next.start,next.end],['2026-12-28','2027-01-03','2027-01-04','2027-01-10']);
+ assert.deepEqual(current.arrivals.map(m=>m.tripId),['monday']);
+ assert.deepEqual(current.departures.map(m=>[m.tripId,m.date,m.time,m.flight]),[['monday','2027-01-03','22:55','LH561']]);
+ assert.deepEqual(next.arrivals.map(m=>m.tripId),['early','next']);
+ assert.deepEqual(next.departures.map(m=>m.tripId),['next']);
+ assert.equal(weeklyFlightMovements([], '2027-01-03')[0].start,'2026-12-28');
 });
