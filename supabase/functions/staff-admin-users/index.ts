@@ -19,6 +19,9 @@ const corsBase={
   'Cache-Control':'no-store',
   'Vary':'Origin',
 };
+const departments=['TMO','Cost Excellence','Safety First','Revenue Enhancement','Operational & Organizational Efficiency'];
+const accountTypes=['user','freelancer','admin'];
+const accountType=person=>person.role==='admin'?'admin':person.is_freelancer?'freelancer':'user';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 Deno.serve(async request=>{
@@ -44,16 +47,38 @@ Deno.serve(async request=>{
     if(verifyError||!user)return reply(401,{error:'Session is invalid or expired.'});
 
     const {data:actor,error:actorError}=await admin.from('staff_profiles')
-      .select('role,is_primary_admin').eq('user_id',user.id).maybeSingle();
-    if(actorError||actor?.role!=='admin')return reply(403,{error:'Admin access is required.'});
-    const isPrimary=actor.is_primary_admin===true;
+      .select('role,is_primary_admin,is_freelancer,admin_requested,requested_account_type,account_request_status').eq('user_id',user.id).maybeSingle();
+    if(actorError||!actor||!['user','admin'].includes(actor.role))return reply(403,{error:'Registered staff access is required.'});
     const body=await request.json();
     const action=String(body?.action||'');
+    // Self-service actions are bound to the verified JWT identity, never a supplied user ID.
+    if(action==='set_own_department'){
+      const department=body.department===''||body.department===null?null:body.department;
+      if(department!==null&&!departments.includes(department))return reply(400,{error:'Choose a valid department.'});
+      const {error}=await admin.from('staff_profiles').update({department}).eq('user_id',user.id);
+      if(error)throw error;
+      return reply(200,{ok:true});
+    }
+    if(action==='request_account_type'){
+      const requested=body.accountType;
+      if(actor.is_primary_admin)return reply(403,{error:'The primary admin account is protected.'});
+      if(!accountTypes.includes(requested)||requested===accountType(actor))return reply(400,{error:'Choose a different account type.'});
+      if(actor.admin_requested||actor.account_request_status==='pending')return reply(409,{error:'An account type request is already pending.'});
+      const {data,error}=await admin.from('staff_profiles')
+        .update({requested_account_type:requested,account_request_status:'pending'})
+        .eq('user_id',user.id).eq('role',actor.role).eq('is_freelancer',actor.is_freelancer).eq('admin_requested',false)
+        .or('account_request_status.is.null,account_request_status.neq.pending').select('user_id').maybeSingle();
+      if(error)throw error;
+      if(!data)return reply(409,{error:'Your account changed. Reload and try again.'});
+      return reply(200,{ok:true});
+    }
+    if(actor?.role!=='admin')return reply(403,{error:'Admin access is required.'});
+    const isPrimary=actor.is_primary_admin===true;
     const targetId=String(body?.userId||'');
     if(!uuid.test(targetId))return reply(400,{error:'Invalid user identifier.'});
 
     const {data:target,error:targetError}=await admin.from('staff_profiles')
-      .select('user_id,role,is_primary_admin,display_name,username,staff_code,admin_requested')
+      .select('user_id,role,is_primary_admin,display_name,username,staff_code,admin_requested,is_freelancer,requested_account_type,account_request_status')
       .eq('user_id',targetId).maybeSingle();
     if(targetError||!target)return reply(404,{error:'User account not found.'});
     // Department is a descriptive tag, not a permission. It may also be set
@@ -95,7 +120,7 @@ Deno.serve(async request=>{
     if(action==='set_department'){
       const value=body.department;
       const department=value===''||value===null?null:value;
-      if(department!==null && !['TMO','Cost Excellence','Revenue Enhancement'].includes(department))
+      if(department!==null && !departments.includes(department))
         return reply(400,{error:'Choose a valid department.'});
       const {error}=await admin.from('staff_profiles')
         .update({department}).eq('user_id',targetId);
@@ -110,11 +135,25 @@ Deno.serve(async request=>{
       if(error)throw error;
       return reply(200,{ok:true});
     }
+    if(action==='approve_account_type'||action==='reject_account_type'){
+      if(targetId===user.id)return reply(403,{error:'You cannot approve your own account.'});
+      const requested=target.requested_account_type;
+      if(target.account_request_status!=='pending'||!accountTypes.includes(requested)||body.accountType!==requested)
+        return reply(409,{error:'This account type request is no longer pending.'});
+      const approve=action==='approve_account_type';
+      const changes=approve?{role:requested==='admin'?'admin':'user',is_freelancer:requested==='freelancer',admin_requested:false,account_request_status:'approved'}:{account_request_status:'rejected'};
+      const {data,error}=await admin.from('staff_profiles').update(changes)
+        .eq('user_id',targetId).eq('requested_account_type',requested).eq('account_request_status','pending')
+        .eq('role',target.role).eq('is_freelancer',target.is_freelancer).select('user_id').maybeSingle();
+      if(error)throw error;
+      if(!data)return reply(409,{error:'This account type request is no longer pending.'});
+      return reply(200,{ok:true});
+    }
     if(action==='approve_admin'||action==='reject_admin'){
       if(targetId===user.id)return reply(403,{error:'You cannot approve your own account.'});
       if(target.role!=='user'||!target.admin_requested)return reply(409,{error:'This admin request is no longer pending.'});
       const {data,error}=await admin.from('staff_profiles')
-        .update({role:action==='approve_admin'?'admin':'user',is_freelancer:false,admin_requested:false})
+        .update({role:action==='approve_admin'?'admin':'user',is_freelancer:false,admin_requested:false,requested_account_type:'admin',account_request_status:action==='approve_admin'?'approved':'rejected'})
         .eq('user_id',targetId).eq('role','user').eq('admin_requested',true)
         .select('user_id').maybeSingle();
       if(error)throw error;
@@ -127,7 +166,7 @@ Deno.serve(async request=>{
       if(targetId===user.id)return reply(403,{error:'You cannot change your own role.'});
       if(!['admin','user','freelancer'].includes(body.role))return reply(400,{error:'Invalid role.'});
       const {error}=await admin.from('staff_profiles')
-        .update({role:body.role==='admin'?'admin':'user',is_freelancer:body.role==='freelancer',admin_requested:false}).eq('user_id',targetId);
+        .update({role:body.role==='admin'?'admin':'user',is_freelancer:body.role==='freelancer',admin_requested:false,requested_account_type:null,account_request_status:null}).eq('user_id',targetId);
       if(error)throw error;
       return reply(200,{ok:true});
     }
