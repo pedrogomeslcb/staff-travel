@@ -33,13 +33,13 @@ function TransferSlot({group,expanded,onToggle,isAdmin,busy,onEdit,onAllocate,on
   const names=[...new Set(group.entries.filter(entry=>!['completed','canceled'].includes(entry.transfer.status)).map(entry=>entry.trip.person))];
   const visibleNames=names.slice(0,2).join(', ')+(names.length>2?' +'+(names.length-2):'');
   return <article aria-label={(group.time||'Time to confirm')+' · '+route} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-    <div className="flex flex-wrap items-center gap-2 p-3 sm:flex-nowrap">
-      <button type="button" aria-expanded={expanded} aria-controls={passengersId} onClick={onToggle} className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-lg text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-700 sm:grid-cols-[4.2rem_minmax(8rem,1.2fr)_minmax(7rem,1fr)_minmax(6rem,0.85fr)_auto] sm:gap-3">
+    <div className="flex flex-wrap items-center gap-2 p-3 lg:flex-nowrap">
+      <button type="button" aria-expanded={expanded} aria-controls={passengersId} onClick={onToggle} className="grid min-w-0 flex-1 basis-full grid-cols-[auto_minmax(0,1fr)_auto] lg:basis-auto items-center gap-2.5 rounded-lg text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-700 lg:grid-cols-[4.2rem_minmax(8rem,1.2fr)_minmax(7rem,1fr)_minmax(6rem,0.85fr)_auto] lg:gap-3">
         <span className="flex flex-col items-start justify-center gap-1"><span className="text-lg font-semibold tabular-nums text-slate-900">{group.time||'TBD'}</span><span className={'inline-flex items-center gap-1 text-[10px] font-semibold '+(arrival?'text-blue-800':'text-slate-600')}>{arrival?<Plane size={12} aria-hidden="true"/>:<Car size={12} aria-hidden="true"/>}{arrival?'Arrival':'Pickup'}</span></span>
-        <span className="min-w-0"><span className="block text-sm font-semibold text-slate-900">{route}</span><span className="mt-0.5 block break-words text-xs text-slate-500">{[flight,group.airport,!arrival&&visibleHotel(group.hotel)].filter(Boolean).join(' · ')}</span><span className="mt-1 block text-xs text-slate-600 sm:hidden">{personLabel(group.people||group.totalPeople)} · {group.drivers.map(d=>d.name).join(', ')||'No driver'}</span></span>
-        <span className="hidden min-w-0 sm:block"><span className="flex items-center gap-1.5 text-xs font-medium text-slate-800"><Users size={14} aria-hidden="true"/>{personLabel(group.people||group.totalPeople)}</span>{visibleNames&&<span className="mt-0.5 block truncate text-xs text-slate-500" title={visibleNames}>{visibleNames}</span>}</span>
-        <span className="hidden min-w-0 sm:block"><span className="block truncate text-xs font-medium text-slate-800" title={group.drivers.map(d=>d.name).join(', ')}>{group.drivers.map(d=>d.name).join(', ')||(group.people?'Awaiting driver':'No driver')}</span>{group.unseated>0&&<span className="mt-0.5 block text-xs text-amber-800">{seatLabel(group.unseated)} needed</span>}</span>
-        <span className="flex items-center gap-2"><StatusPill state={state}/><ChevronRight size={16} aria-hidden="true" className={'hidden shrink-0 text-slate-400 transition-transform sm:block '+(expanded?'rotate-90':'')}/></span>
+        <span className="min-w-0"><span className="block text-sm font-semibold text-slate-900">{route}</span><span className="mt-0.5 block break-words text-xs text-slate-500">{[flight,group.airport,!arrival&&visibleHotel(group.hotel)].filter(Boolean).join(' · ')}</span><span className="mt-1 block text-xs text-slate-600 lg:hidden">{personLabel(group.people||group.totalPeople)} · {group.drivers.map(d=>d.name).join(', ')||'No driver'}</span></span>
+        <span className="hidden min-w-0 lg:block"><span className="flex items-center gap-1.5 text-xs font-medium text-slate-800"><Users size={14} aria-hidden="true"/>{personLabel(group.people||group.totalPeople)}</span>{visibleNames&&<span className="mt-0.5 block truncate text-xs text-slate-500" title={visibleNames}>{visibleNames}</span>}</span>
+        <span className="hidden min-w-0 lg:block"><span className="block truncate text-xs font-medium text-slate-800" title={group.drivers.map(d=>d.name).join(', ')}>{group.drivers.map(d=>d.name).join(', ')||(group.people?'Awaiting driver':'No driver')}</span>{group.unseated>0&&<span className="mt-0.5 block text-xs text-amber-800">{seatLabel(group.unseated)} needed</span>}</span>
+        <span className="flex items-center gap-2"><StatusPill state={state}/><ChevronRight size={16} aria-hidden="true" className={'shrink-0 text-slate-400 transition-transform '+(expanded?'rotate-90':'')}/></span>
       </button>
       {canAssign&&<button type="button" disabled={busy} className={control+' shrink-0 '+(group.drivers.length?'text-blue-700':'border-blue-200 bg-blue-50 text-blue-800')} onClick={()=>onAllocate(group)}>{group.drivers.length?'Edit drivers':'Assign drivers'}</button>}
     </div>
@@ -99,7 +99,7 @@ export default function Transfers({trips,allocations,drivers=DRIVERS,user,busy,o
     const bestDistance=best?Math.abs(Date.parse(best.date+'T12:00:00Z')-Date.parse(today+'T12:00:00Z')):Infinity;
     return distance<bestDistance?day:best;
   },null);
-  const nearestSlotKey=nearestDay?.groups.find(group=>group.entries.some(entry=>entry.trip.userId===user.id))?.key??nearestDay?.groups[0]?.key;
+  const nearestSlotKey=focusedGroup?.key??nearestDay?.groups.find(group=>group.entries.some(entry=>entry.trip.userId===user.id))?.key??nearestDay?.groups[0]?.key;
   const isExpandedSlot=key=>expandedSlots[key]??(expansionMode==='all'||(expansionMode==='auto'&&key===nearestSlotKey));
   function setAllExpanded(value){
     setExpansionMode(value?'all':'none');
