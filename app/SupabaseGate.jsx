@@ -3,6 +3,7 @@ import {supabase} from '../lib/supabase-client.mjs';
 import StaffPlanner from './StaffPlanner';
 import {formatLoginName} from '../lib/login-name.mjs';
 import {workspaceHeader} from '../lib/account-types.mjs';
+import DepartmentSelect from './DepartmentSelect';
 
 const input='w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm';
 const button='rounded-lg bg-blue-700 px-4 py-2.5 text-white disabled:opacity-50';
@@ -34,6 +35,7 @@ export default function SupabaseGate() {
   const [loginName,setLoginName]=useState('');
   const [view,setView]=useState('login');
   const [accountType,setAccountType]=useState('user');
+  const [department,setDepartment]=useState('');
   const [fullName,setFullName]=useState('');
   const generatedUsername=usernameFromName(fullName);
   const [teamCode,setTeamCode]=useState('');
@@ -75,7 +77,8 @@ export default function SupabaseGate() {
     refresh();
     const {data:{subscription}}=supabase.auth.onAuthStateChange(()=>{setTimeout(refresh,0);});
     window.addEventListener('focus',refresh);
-    return ()=>{active=false;subscription.unsubscribe();window.removeEventListener('focus',refresh);};
+    const timer=window.setInterval(()=>{if(document.visibilityState==='visible')refresh();},30000);
+    return ()=>{active=false;subscription.unsubscribe();window.removeEventListener('focus',refresh);window.clearInterval(timer);};
   },[loadIdentity]);
   async function login(event){
     event.preventDefault();
@@ -103,11 +106,11 @@ export default function SupabaseGate() {
       const {data,error:signupError}=await supabase.auth.signUp({
         email:signInIdentifier(username),
         password,
-        options:{data:{full_name:fullName.trim(),team_access_code:teamCode.trim(),requested_role:accountType}},
+        options:{data:{full_name:fullName.trim(),team_access_code:teamCode.trim(),requested_role:accountType,department:department||null}},
       });
       if(signupError)throw signupError;
       setLoginName(generatedUsername);
-      setPassword('');setConfirmPassword('');setTeamCode('');setAccountType('user');
+      setPassword('');setConfirmPassword('');setTeamCode('');setAccountType('user');setDepartment('');
       if(!data.session){
         setNotice('Your account was created, but sign-in is not available yet. Contact a Staff Planner administrator.');
         setView('login');
@@ -139,7 +142,7 @@ export default function SupabaseGate() {
         <button type="button" className={view==='login'?'rounded-md bg-white p-2 font-semibold shadow-sm':'p-2 text-slate-600'}
           onClick={()=>{setView('login');setError('');setNotice('');setPassword('');setConfirmPassword('');setShowPassword(false);}}>Sign in</button>
         <button type="button" className={view==='register'?'rounded-md bg-white p-2 font-semibold shadow-sm':'p-2 text-slate-600'}
-          onClick={()=>{setView('register');setAccountType('user');setError('');setNotice('');setPassword('');setConfirmPassword('');setShowPassword(false);}}>Create account</button>
+          onClick={()=>{setView('register');setAccountType('user');setDepartment('');setError('');setNotice('');setPassword('');setConfirmPassword('');setShowPassword(false);}}>Create account</button>
       </div>
       <form onSubmit={view==='register'?register:login} className="space-y-4">
         {view==='register'&&<>
@@ -156,6 +159,7 @@ export default function SupabaseGate() {
               </label>)}
             </div>
           </fieldset>
+          <DepartmentSelect value={department} onChange={setDepartment} disabled={busy}/>
           {accountType==='admin'&&<p role="status" className="text-xs text-slate-600">Your account will start as User until an existing administrator approves your request.</p>}
         </>}
         {view==='login'&&<label className="block text-sm">Username

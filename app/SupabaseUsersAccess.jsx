@@ -3,16 +3,12 @@ import Dialog from './Dialog';
 import {Eye,EyeOff} from 'lucide-react';
 import {useViewPreference} from './view-preferences';
 import {accountTypeOf,accountLabel} from '../lib/account-types.mjs';
+import {departments as departmentOptions,departmentNames as departments,departmentLabel} from '../lib/departments.mjs';
 
 const input='mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm';
 const button='rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-blue-800 hover:bg-slate-50 disabled:opacity-40';
 const personName=person=>person.display_name||person.username||'Staff';
-const departments=['TMO','Cost Excellence','Revenue Enhancement'];
-const departmentColor={
-  TMO:'bg-violet-50 text-violet-800 ring-1 ring-inset ring-violet-100',
-  'Cost Excellence':'bg-sky-50 text-sky-800 ring-1 ring-inset ring-sky-100',
-  'Revenue Enhancement':'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-100',
-};
+const departmentColor=Object.fromEntries(departmentOptions.map(d=>[d.name,d.tone+' ring-1 ring-inset']));
 
 export default function SupabaseUsersAccess({client,currentUser,onChange}){
   const [users,setUsers]=useState([]);
@@ -33,7 +29,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
     try {
       const [profiles,memberships]=await Promise.all([
         client.from('staff_profiles')
-          .select('user_id,username,display_name,role,is_primary_admin,department,is_freelancer,admin_requested,schedule_hidden,holiday_country')
+          .select('user_id,username,display_name,role,is_primary_admin,department,is_freelancer,admin_requested,requested_account_type,account_request_status,schedule_hidden,holiday_country')
           .order('display_name',{ascending:true}),
         client.from('staff_ihg_memberships').select('user_id,membership'),
       ]);
@@ -196,7 +192,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
       </div>
       <button className={button} type="button" disabled={loading||busy} onClick={()=>{setError('');void refresh();}}>Refresh</button>
     </header>
-    <div className="grid gap-2 border-b p-4 sm:grid-cols-2 lg:grid-cols-4"><label className="text-xs text-slate-600">Search<input className={input} placeholder="Name or username" value={query} onChange={e=>setQuery(e.target.value)}/></label><label className="text-xs text-slate-600">Role<select className={input} value={roleFilter} onChange={e=>setRoleFilter(e.target.value)}><option value="all">All roles</option><option value="user">User</option><option value="freelancer">Freelancer</option><option value="admin">Admin</option></select></label><label className="text-xs text-slate-600">Department<select className={input} value={departmentFilter} onChange={e=>setDepartmentFilter(e.target.value)}><option value="all">All departments</option><option value="unassigned">Unassigned</option>{departments.map(d=><option key={d}>{d}</option>)}</select></label><label className="text-xs text-slate-600">Visibility<select className={input} value={visibility} onChange={e=>setVisibility(e.target.value)}><option value="all">All users</option><option value="visible">Visible</option><option value="hidden">Hidden</option></select></label><div className="flex items-center gap-3 text-xs text-slate-500 sm:col-span-2 lg:col-span-4"><span>{filtered.length} of {users.length} users</span><button type="button" className="text-blue-700" onClick={()=>{setQuery('');setRoleFilter('all');setDepartmentFilter('all');setVisibility('all');}}>Reset filters</button></div></div>
+    <div className="grid gap-2 border-b p-4 sm:grid-cols-2 lg:grid-cols-4"><label className="text-xs text-slate-600">Search<input className={input} placeholder="Name or username" value={query} onChange={e=>setQuery(e.target.value)}/></label><label className="text-xs text-slate-600">Role<select className={input} value={roleFilter} onChange={e=>setRoleFilter(e.target.value)}><option value="all">All roles</option><option value="user">User</option><option value="freelancer">Freelancer</option><option value="admin">Admin</option></select></label><label className="text-xs text-slate-600">Department<select className={input} value={departmentFilter} onChange={e=>setDepartmentFilter(e.target.value)}><option value="all">All departments</option><option value="unassigned">Unassigned</option>{departments.map(d=><option key={d} value={d}>{departmentLabel(d)}</option>)}</select></label><label className="text-xs text-slate-600">Visibility<select className={input} value={visibility} onChange={e=>setVisibility(e.target.value)}><option value="all">All users</option><option value="visible">Visible</option><option value="hidden">Hidden</option></select></label><div className="flex items-center gap-3 text-xs text-slate-500 sm:col-span-2 lg:col-span-4"><span>{filtered.length} of {users.length} users</span><button type="button" className="text-blue-700" onClick={()=>{setQuery('');setRoleFilter('all');setDepartmentFilter('all');setVisibility('all');}}>Reset filters</button></div></div>
     {loading&&<p className="p-4 text-sm text-slate-600">Loading users…</p>}
     {error&&!editor&&<p role="alert" className="p-4 text-sm text-red-700">{error}</p>}
     {notice&&<p role="status" className="p-4 text-sm text-green-800">{notice}</p>}
@@ -215,14 +211,14 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
           <td className="whitespace-nowrap px-4 py-3">
             {person.department
               ?<span className={'inline-flex rounded-md px-2.5 py-1 text-xs font-medium '+(departmentColor[person.department]||'bg-slate-100 text-slate-700')}>
-                {person.department}
+                {departmentLabel(person.department)}
               </span>
               :<span className="text-slate-400">Unassigned</span>}
           </td>
           <td className="whitespace-nowrap px-4 py-3">{person.holiday_country==='BR'?'Brazil':'Germany'}</td>
           <td className="px-4 py-3">
             {accountLabel(person)}
-            {person.admin_requested&&<span className="ml-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">Admin approval pending</span>}
+            {(person.admin_requested||person.account_request_status==='pending')&&<span className="ml-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">Approval pending</span>}
             {person.is_primary_admin&&<span className="ml-1 text-xs text-slate-500">(Primary)</span>}
           </td>
           <td className="px-4 py-3">{person.ihgMembership||'Not linked'}</td>
@@ -265,7 +261,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
             <select className={input} value={editor.department}
               onChange={e=>updateEditor('department',e.target.value)}>
               <option value="">Unassigned</option>
-              {departments.map(item=><option key={item} value={item}>{item}</option>)}
+              {departments.map(item=><option key={item} value={item}>{departmentLabel(item)}</option>)}
             </select>
           </label>
           <label className="block text-xs text-slate-600">Holiday calendar

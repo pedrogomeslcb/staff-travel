@@ -36,3 +36,18 @@ test('signup uses three equal-width radio choices with shared workspace colors',
   assert.ok(gate.includes('accountType===value?workspaceHeader[value]'));
   assert.ok(!gate.includes('select className={input+\' mt-1\'} value={accountType}'));
 });
+
+test('department options are shared and account-type requests cannot bypass approval',async()=>{
+ const {departments,departmentLabel}=await import('../lib/departments.mjs');
+ assert.equal(departments.length,5);assert.equal(departmentLabel(null),'Unassigned');
+ assert.equal(departmentLabel('Operational & Organizational Efficiency'),'Ops & Org');
+ const gate=source('app/SupabaseGate.jsx'),profile=source('app/MyProfileSettings.jsx'),edge=source('supabase/functions/staff-admin-users/index.ts'),notice=source('app/AdminApprovalNotice.jsx');
+ assert.ok(gate.includes('department:department||null')&&gate.includes("const [department,setDepartment]=useState('')"));
+ assert.ok(profile.includes("save('set_own_department'")&&profile.includes("save('request_account_type'"));
+ const request=edge.slice(edge.indexOf("if(action==='request_account_type')"),edge.indexOf("if(actor?.role!=='admin')"));
+ assert.ok(request.includes(".eq('user_id',user.id)")&&request.includes("account_request_status:'pending'"));
+ assert.ok(!request.includes(".update({role:"));
+ assert.ok(edge.indexOf("if(actor?.role!=='admin')")<edge.indexOf("if(action==='approve_account_type'"));
+ assert.ok(edge.includes("if(targetId===user.id)")&&edge.includes(".eq('account_request_status','pending')"));
+ assert.ok(notice.includes('account_request_status.eq.pending')&&notice.includes('reject_account_type'));
+});
