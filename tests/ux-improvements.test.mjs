@@ -25,3 +25,13 @@ test('Schedule uses a contextual category menu instead of double click',()=>{
  assert.ok(!s.includes('onDoubleClick'));assert.ok(!s.includes('Double-click'));
  assert.ok(s.includes('Set category'));assert.ok(s.includes('selectedDates.length===0&&<div'));
 });
+
+test('overview presents daily and annual summaries before the featured trip and retains itinerary actions',()=>{
+ const s=source('app/Overview.jsx');
+ assert.ok(s.indexOf('aria-label="Overview summary"')<s.indexOf('upcoming.length>0&&tripCard(upcoming[0],true)'));
+ assert.ok(s.includes('aria-label="Days in country"')&&s.includes('aria-label="Today"'));
+ assert.ok(s.includes("transferStep(t,'arrival',2)")&&s.includes("transferStep(t,'return',4)"));
+ assert.ok(s.indexOf("transferStep(t,'arrival',2)")<s.indexOf('label="Hotel stay"'));
+ assert.ok(s.includes('onHotel(t.id)')&&s.includes('onTransfer(group.key)')&&s.includes('onEdit(t)'));
+ assert.ok(s.includes('<details key={t.id}')&&s.includes('past.map(t=>tripCard(t))'));
+});

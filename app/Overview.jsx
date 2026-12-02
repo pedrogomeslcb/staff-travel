@@ -2,7 +2,7 @@ import React,{useMemo,useState} from 'react';
 import {display,iso,resolveScheduleDay,SCHEDULE_CATEGORIES,OFF_PROJECT_LABEL,isWeekend} from '../lib/planner.mjs';
 import {annualLimit,countryYearBreakdown} from '../lib/country-days.mjs';
 import {buildTransferPlan} from '../lib/transfer-plan.mjs';
-import {Plane,BedDouble,Car,CheckCircle2,Circle} from 'lucide-react';
+import {Plane,BedDouble,Car,CheckCircle2,Circle,CalendarDays,MapPin,Users,ChevronDown,Pencil,ArrowRight} from 'lucide-react';
 import {formatDate} from './view-preferences';
 
 export function hotelStatus(t){
@@ -27,6 +27,18 @@ function legStatus(entry){
   if(!entry.seated)return ['Awaiting driver','bg-amber-50 text-amber-900'];
   return [entry.transfer.status==='confirmed'?'Confirmed':'Driver assigned','bg-emerald-50 text-emerald-800'];
 }
+function JourneyStep({number,icon:Icon,label,children,action}){
+  return <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 flex flex-col gap-2">
+    <div className="flex items-center justify-between gap-2"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-800"><Icon size={18} aria-hidden="true"/></span><span className="text-[11px] font-semibold tabular-nums text-slate-500">{String(number).padStart(2,'0')}</span></div>
+    <h4 className="text-xs font-medium text-slate-500">{label}</h4>
+    <div className="flex-1 space-y-1 text-sm text-slate-900">{children}</div>
+    {action&&<div className="mt-auto pt-1">{action}</div>}
+  </div>;
+}
+const detailAction='inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-blue-800 hover:bg-blue-50';
+const destination=t=>t.outDestination==='NBJ'?'Luanda':t.outDestination||'Trip';
+const travelWindow=t=>formatDate(t.outDate||t.checkin)+' – '+formatDate(t.returnDate||t.checkout);
+const timeLabel=(date,time)=>[formatDate(date),time].filter(Boolean).join(' · ');
 export default function Overview({user,people,trips,countryTrips,countryLimited,schedule,presence,transferTrips,allocations,drivers,passengersReady,ready,busy,onPlan,onEdit,onNavigate,onHotel,onTransfer}){
   const today=iso(new Date()),year=Number(today.slice(0,4));
   const [history,setHistory]=useState(false);
@@ -35,32 +47,82 @@ export default function Overview({user,people,trips,countryTrips,countryLimited,
   const upcoming=mine.filter(t=>!t.canceledAt&&!t.archivedAt&&(t.returnDate||t.checkout||'')>=today);
   const past=mine.filter(t=>!upcoming.includes(t)).reverse();
   const total=countryYearBreakdown(mine,user.id,year,today);
-  const scheduleLabel=SCHEDULE_CATEGORIES.find(c=>c[0]===resolveScheduleDay(schedule,presence,user.id,today)?.status)?.[1]||(isWeekend(today)?'Weekend':OFF_PROJECT_LABEL);
+  const scheduleCategory=SCHEDULE_CATEGORIES.find(c=>c[0]===resolveScheduleDay(schedule,presence,user.id,today)?.status);
+  const scheduleLabel=scheduleCategory?.[1]||(isWeekend(today)?'Weekend':OFF_PROJECT_LABEL);
   const onsite=people.filter(p=>!p.deletedAt&&!p.isPrimaryAdmin&&!p.scheduleHidden&&['onsite','onsite-half'].includes(resolveScheduleDay(schedule,presence,p.id,today)?.status));
   const groups=useMemo(()=>buildTransferPlan(transferTrips,{period:'all',allocations,drivers:drivers??[]}).days.flatMap(d=>d.groups),[transferTrips,allocations,drivers]);
   const copy=async value=>{try{await navigator.clipboard.writeText(value);setCopied('Confirmation number copied.');}catch{setCopied('Could not copy. Select the confirmation number to copy manually.');}};
-  const tripCard=(t,featured=false)=><article key={t.id} className="rounded-xl border bg-white p-4 space-y-3">
-    <div className="flex flex-wrap items-start justify-between gap-2"><div>{featured&&<p className="mb-1 text-xs font-medium text-blue-700">{(t.outDate||t.checkin)<=today?'Current trip':'Next trip'}</p>}<h3 className={featured?'text-xl font-semibold':'font-semibold'}>{t.outDestination==='NBJ'?'Luanda':t.outDestination||'Trip'} · {formatDate(t.outDate||t.checkin)} – {formatDate(t.returnDate||t.checkout)}</h3><p className="text-xs text-slate-600">Hotel: {formatDate(t.checkin)} – {formatDate(t.checkout)}</p></div><Status value={hotelStatus(t)}/></div>
-    {!t.archivedAt&&!t.canceledAt&&<><div className="flex items-center gap-3 border-t pt-3 text-sm"><Plane size={19} className="text-slate-500"/><div><p className="font-medium">Arrival flight · {t.outFlight}</p><p className="text-xs text-slate-600">{formatDate(t.outDate)} · {t.outTime} · {t.outOrigin} → {t.outDestination}</p></div></div><div className="flex items-center gap-3 border-t pt-3 text-sm"><BedDouble size={19} className="text-slate-500"/><div className="flex-1"><p className="font-medium">Hotel stay</p><p className="text-xs text-slate-600">{formatDate(t.checkin)} – {formatDate(t.checkout)}</p></div><button type="button" className={secondary} onClick={()=>onHotel(t.id)}>Details</button></div>
-      {t.confirmationNumber&&<div className="flex flex-wrap items-center gap-2 text-sm"><span className="break-all">Confirmation: {t.confirmationNumber}</span><button type="button" className={secondary} onClick={()=>copy(t.confirmationNumber)}>Copy</button></div>}
-      {['arrival','return'].map(leg=>{const group=groups.find(g=>g.entries.some(e=>e.trip.id===t.id&&e.leg===leg));const entry=group?.entries.find(e=>e.trip.id===t.id&&e.leg===leg);return <div key={leg} className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm"><Car size={19} className="text-slate-500"/><div className="flex-1"><p className="font-medium">{leg==='arrival'?'Airport to hotel':'Hotel to airport'}</p><p className="text-xs text-slate-600">{formatDate(group?.date|| (leg==='arrival'?t.outDate:t.pickupDate))} · {group?.time||(leg==='arrival'?t.outTime:t.pickupTime)}</p>{group&&<p className="text-xs text-slate-600">{group.drivers.filter(d=>d.passengers.includes(t.person)).map(d=>d.name).join(', ')||'Driver not assigned'}</p>}</div><Status value={passengersReady&&drivers?legStatus(entry):['Check Transfers','bg-slate-100 text-slate-700']}/>{group&&<button type="button" className={secondary} onClick={()=>onTransfer(group.key)}>Details</button>}</div>;})}<div className="flex items-center gap-3 border-t pt-3 text-sm"><Plane size={19} className="text-slate-500"/><div><p className="font-medium">Departure flight · {t.returnFlight}</p><p className="text-xs text-slate-600">{formatDate(t.returnDate)} · {t.returnTime} · {t.returnOrigin} → {t.returnDestination}</p></div></div>
-      <div className="flex flex-wrap gap-2"><button type="button" className={secondary} disabled={busy} onClick={()=>onEdit(t)}>Edit trip</button></div></>}
-  </article>;
-  return <div className="space-y-5">
-    <section className="flex items-center justify-between gap-3"><h2 className="text-xl font-semibold">My overview</h2><button type="button" disabled={busy||!ready} className="rounded-lg bg-blue-700 px-4 py-2.5 text-sm text-white disabled:opacity-50" onClick={onPlan}>Plan a trip</button></section>{ready&&upcoming.length>0&&tripCard(upcoming[0],true)}
-    {ready&&<><div className="grid gap-3 md:grid-cols-3">
-      <section className="rounded-xl border bg-white p-4 md:col-span-2"><h3 className="font-medium">Days in country · {year}</h3>
-        <div className="mt-3 grid grid-cols-3 gap-2 text-sm">{[['Completed',total.completed],['Planned',total.planned],['Remaining',Math.max(0,total.remaining)]].map(([name,value])=><div key={name}><p className="text-xs text-slate-600">{name}</p><p className="text-2xl font-semibold tabular-nums">{value}</p></div>)}</div>
-        <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-slate-200" role="img" aria-label={total.total+' of '+annualLimit+' days used or planned'}><div className="bg-emerald-700" style={{width:Math.min(100,total.completed/annualLimit*100)+'%'}}/><div className="bg-blue-600" style={{width:Math.max(0,Math.min(annualLimit-total.completed,total.planned)/annualLimit*100)+'%'}}/></div>
-        <p className="mt-2 text-xs text-slate-600">{total.total} of {annualLimit} days used or planned · Calendar days.</p>
-        {total.total>=75&&<p role="status" className="mt-2 text-sm font-medium text-amber-900">{total.remaining<0?Math.abs(total.remaining)+' days over the allowance.':total.total>=90?'Annual allowance reached.':total.total>=85?'Near the annual allowance.':'Monitor your remaining allowance.'}</p>}
-        {countryLimited&&<p className="mt-2 text-xs text-slate-600">Only your flight dates are available.</p>}
+  const transferStep=(t,leg,number)=>{
+    const arrival=leg==='arrival';
+    const group=groups.find(g=>g.entries.some(e=>e.trip.id===t.id&&e.leg===leg));
+    const entry=group?.entries.find(e=>e.trip.id===t.id&&e.leg===leg);
+    return <JourneyStep number={number} icon={Car} label={arrival?'Airport to hotel':'Hotel to airport'} action={group&&<button type="button" className={detailAction} onClick={()=>onTransfer(group.key)}>Details <ArrowRight size={12} aria-hidden="true"/></button>}>
+      <p className="font-semibold">{group?.time||(arrival?t.outTime:t.pickupTime)||'Time pending'}</p>
+      <p className="text-xs text-slate-600">{formatDate(group?.date||(arrival?t.outDate:t.pickupDate))}</p>
+      {group&&<p className="break-words text-xs text-slate-600">{group.drivers.filter(d=>d.passengers.includes(t.person)).map(d=>d.name).join(', ')||'Driver not assigned'}</p>}
+      <Status value={passengersReady&&drivers?legStatus(entry):['Check Transfers','bg-slate-100 text-slate-700']}/>
+    </JourneyStep>;
+  };
+  const itinerary=t=><div className="space-y-3">
+    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5" aria-label="Trip itinerary">
+      <JourneyStep number={1} icon={Plane} label="Arrival flight">
+        <p className="font-semibold break-words">{t.outFlight||'Flight pending'}</p>
+        <p className="font-medium text-blue-900">{[t.outOrigin,t.outDestination].filter(Boolean).join(' → ')||'Route pending'}</p>
+        <p className="text-xs text-slate-600">{timeLabel(t.outDate,t.outTime)}</p>
+      </JourneyStep>
+      {transferStep(t,'arrival',2)}
+      <JourneyStep number={3} icon={BedDouble} label="Hotel stay" action={<button type="button" className={detailAction} onClick={()=>onHotel(t.id)}>Details <ArrowRight size={12} aria-hidden="true"/></button>}>
+        <p className="font-semibold">{formatDate(t.checkin)}</p>
+        <p className="text-xs text-slate-600">to {formatDate(t.checkout)}</p>
+        <Status value={hotelStatus(t)}/>
+        {t.confirmationNumber&&<div className="pt-1"><p className="text-xs text-slate-500">Confirmation</p><p className="break-all font-medium">{t.confirmationNumber}</p><button type="button" className="mt-1 text-xs font-medium text-blue-800 hover:underline" onClick={()=>copy(t.confirmationNumber)}>Copy</button></div>}
+      </JourneyStep>
+      {transferStep(t,'return',4)}
+      <JourneyStep number={5} icon={Plane} label="Departure flight">
+        <p className="font-semibold break-words">{t.returnFlight||'Flight pending'}</p>
+        <p className="font-medium text-blue-900">{[t.returnOrigin,t.returnDestination].filter(Boolean).join(' → ')||'Route pending'}</p>
+        <p className="text-xs text-slate-600">{timeLabel(t.returnDate,t.returnTime)}</p>
+      </JourneyStep>
+    </div>
+    <div className="flex justify-end"><button type="button" className={secondary+' inline-flex items-center gap-2'} disabled={busy} onClick={()=>onEdit(t)}><Pencil size={14} aria-hidden="true"/>Edit trip</button></div>
+  </div>;
+  const tripCard=(t,featured=false)=>{
+    const active=!t.archivedAt&&!t.canceledAt;
+    if(featured)return <article key={t.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Featured trip">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 bg-blue-50/70 px-4 py-4 sm:px-5">
+        <div className="flex items-center gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-700 text-white"><MapPin size={22} aria-hidden="true"/></span><div><p className="text-xs font-semibold text-blue-800">{(t.outDate||t.checkin)<=today?'Current trip':'Next trip'}</p><h3 className="text-xl font-semibold text-slate-900">{destination(t)}</h3><p className="mt-0.5 text-sm text-slate-700">{travelWindow(t)}</p></div></div>
+        <Status value={hotelStatus(t)}/>
+      </header>
+      <div className="bg-slate-50/60 p-3 sm:p-4">{active&&itinerary(t)}</div>
+    </article>;
+    const summary=<><div className="flex min-w-0 items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><MapPin size={17} aria-hidden="true"/></span><div className="min-w-0"><h3 className="font-semibold text-slate-900">{destination(t)}</h3><p className="text-xs text-slate-600">{travelWindow(t)}</p></div></div><div className="flex items-center gap-2"><Status value={hotelStatus(t)}/>{active&&<ChevronDown size={16} className="shrink-0 text-slate-500 group-open:rotate-180" aria-hidden="true"/>}</div></>;
+    return active?<details key={t.id} className="group rounded-xl border border-slate-200 bg-white"><summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 p-3.5 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">{summary}</summary><div className="border-t bg-slate-50/60 p-3">{itinerary(t)}</div></details>:<article key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-3.5">{summary}</article>;
+  };
+  return <div className="space-y-4">
+    <section className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold text-slate-900">My overview</h2><button type="button" disabled={busy||!ready} className="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50" onClick={onPlan}>Plan a trip</button></section>
+    {ready&&<>
+      <div className="grid gap-3 md:grid-cols-3" aria-label="Overview summary">
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:col-span-2" aria-label="Days in country"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><CalendarDays size={17} className="text-blue-700" aria-hidden="true"/>Days in country · {year}</h3><span className="text-xs text-slate-500">{total.total} / {annualLimit} days</span></div>
+          <div className="mt-3 grid grid-cols-3 divide-x divide-slate-200 rounded-lg bg-slate-50 py-2.5">{[['Completed',total.completed,'text-emerald-800'],['Planned',total.planned,'text-blue-800'],['Remaining',Math.max(0,total.remaining),total.remaining<0?'text-red-700':'text-slate-900']].map(([name,value,color])=><div key={name} className="px-2.5 sm:px-4"><p className="text-xs text-slate-600">{name}</p><p className={'mt-0.5 text-2xl font-semibold tabular-nums '+color}>{value}</p></div>)}</div>
+          <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-slate-200" role="img" aria-label={total.total+' of '+annualLimit+' days used or planned'}><div className="bg-emerald-700" style={{width:Math.min(100,total.completed/annualLimit*100)+'%'}}/><div className="bg-blue-600" style={{width:Math.max(0,Math.min(annualLimit-total.completed,total.planned)/annualLimit*100)+'%'}}/></div>
+          <p className="mt-1.5 text-xs text-slate-500">Calendar days · Annual allowance</p>
+          {total.total>=75&&<p role="status" className="mt-2 text-sm font-medium text-amber-900">{total.remaining<0?Math.abs(total.remaining)+' days over the allowance.':total.total>=90?'Annual allowance reached.':total.total>=85?'Near the annual allowance.':'Monitor your remaining allowance.'}</p>}
+          {countryLimited&&<p className="mt-2 text-xs text-slate-600">Only your flight dates are available.</p>}
+        </section>
+        <section className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Today"><h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><CalendarDays size={17} className="text-blue-700" aria-hidden="true"/>Today <span className="ml-auto text-xs font-normal text-slate-500">{formatDate(today)}</span></h3>
+          <p className="mt-3 flex items-center gap-2 text-lg font-semibold text-slate-900"><span className="size-3 shrink-0 rounded-full border border-slate-300" style={{backgroundColor:scheduleCategory?.[2]||'#e2e8f0'}} aria-hidden="true"/>{scheduleLabel}</p>
+          <p className="mt-2 flex items-center gap-2 text-sm text-slate-600"><Users size={15} aria-hidden="true"/>{onsite.length} team {onsite.length===1?'member':'members'} onsite</p>
+          {onsite.length>0&&<details className="mt-2 text-xs"><summary className="cursor-pointer text-blue-800">View names</summary><ul className="mt-2 space-y-1">{onsite.map(p=><li key={p.id}>{p.name}</li>)}</ul></details>}
+          <div className="mt-auto pt-3"><button type="button" className={detailAction} onClick={()=>onNavigate('planner')}>Open schedule <ArrowRight size={12} aria-hidden="true"/></button></div>
+        </section>
+      </div>
+      {upcoming.length>0&&tripCard(upcoming[0],true)}
+      <section className="space-y-2.5">
+        {(upcoming.length>1||!upcoming.length)&&<h2 className="text-base font-semibold text-slate-900">{upcoming.length>1?'Other upcoming trips':'My trips'}</h2>}
+        {upcoming.length?upcoming.slice(1).map(t=>tripCard(t)):<div className="rounded-xl border bg-white p-6 text-center"><h3 className="font-medium">No upcoming trips</h3><p className="mt-1 text-sm text-slate-600">Plan a trip to get started.</p></div>}
+        <button type="button" className={secondary} aria-expanded={history} onClick={()=>setHistory(v=>!v)}>{history?'Hide':'Show'} past and canceled trips ({past.length})</button>
+        {history&&past.map(t=>tripCard(t))}<p role="status" className="text-sm text-slate-600">{copied}</p>
       </section>
-      <section className="rounded-xl border bg-white p-4"><h3 className="font-medium">Today · {formatDate(today)}</h3><p className="mt-2 text-lg font-semibold">{scheduleLabel}</p><p className="mt-2 text-sm text-slate-600">{onsite.length} team members onsite</p>{onsite.length>0&&<details className="mt-2 text-sm"><summary className="cursor-pointer text-blue-700">View names</summary><ul className="mt-2 space-y-1">{onsite.map(p=><li key={p.id}>{p.name}</li>)}</ul></details>}<button type="button" className={secondary+' mt-3'} onClick={()=>onNavigate('planner')}>Open schedule</button></section>
-    </div><section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{upcoming.length>1?'Other upcoming trips':'My trips'}</h2></div>
-      {upcoming.length?upcoming.slice(1).map(t=>tripCard(t)):<div className="rounded-xl border bg-white p-6 text-center"><h3 className="font-medium">No upcoming trips</h3><p className="mt-1 text-sm text-slate-600">Plan a trip to get started.</p></div>}
-      <button type="button" className={secondary} aria-expanded={history} onClick={()=>setHistory(v=>!v)}>{history?'Hide':'Show'} past and canceled trips ({past.length})</button>
-      {history&&past.map(t=>tripCard(t))}<p role="status" className="text-sm text-slate-600">{copied}</p>
-    </section></>}
+    </>}
   </div>;
 }
