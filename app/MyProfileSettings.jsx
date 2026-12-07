@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useState} from 'react';
-import {accountTypeOf,accountLabel} from '../lib/account-types.mjs';
+import {accountTypeOf} from '../lib/account-types.mjs';
 import DepartmentSelect from './DepartmentSelect';
 
 const types=[['user','User'],['freelancer','Freelancer'],['admin','Admin']];
@@ -34,17 +34,19 @@ export default function MyProfileSettings({client,user,onChange}){
   const current=accountTypeOf(profile||user),pending=profile?.admin_requested||profile?.account_request_status==='pending';
   const requested=profile?.admin_requested?'admin':profile?.requested_account_type;
   const department=departmentDraft??profile?.department??'';
+  const typeLocked=!!(pending||profile?.is_primary_admin);
+  const selectedType=typeLocked?current:(typeDraft||current);
   return <div className="space-y-4">
     <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
       <DepartmentSelect value={department} onChange={setDepartmentDraft} disabled={busy||!profile}/>
       <div className="mt-3 flex justify-end"><button type="button" className={button} disabled={busy||!profile||department===(profile.department||'')} onClick={()=>save('set_own_department',{department},'Department updated.')}>Save department</button></div>
     </div>
     <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-slate-900">Account type</h3><span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-800">Current: {accountLabel(profile||user)}</span></div>
+      <h3 className="text-sm font-semibold text-slate-900">Account type</h3>
+      <label className="block text-xs text-slate-600">{typeLocked?'Current account type':'Request a different account type'}<select className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm disabled:bg-slate-50" value={selectedType} disabled={busy||!profile||typeLocked} onChange={e=>setTypeDraft(e.target.value)}>{types.map(([value,label])=><option key={value} value={value}>{label}{value===current?' (current)':''}</option>)}</select></label>
       {pending?<p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Awaiting approval: {typeLabel(requested)}. Your current account type remains active.</p>:profile?.is_primary_admin?<p className="text-xs text-slate-500">The primary administrator account is protected.</p>:<>
         {profile?.account_request_status==='rejected'&&<p role="status" className="rounded-lg bg-slate-100 p-2 text-xs text-slate-700">Previous request for {typeLabel(requested)} was rejected.</p>}
         {profile?.account_request_status==='approved'&&<p role="status" className="rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">Your request for {typeLabel(requested)} was approved.</p>}
-        <label className="block text-xs text-slate-600">Request a different account type<select className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm" value={typeDraft} disabled={busy||!profile} onChange={e=>setTypeDraft(e.target.value)}><option value="">Choose account type</option>{types.filter(([value])=>value!==current).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
         <p className="text-xs text-slate-500">Changes require administrator approval.</p>
         <div className="flex justify-end"><button type="button" className={button} disabled={busy||!profile||!typeDraft||typeDraft===current} onClick={()=>save('request_account_type',{accountType:typeDraft},'Request submitted for approval.')}>Request change</button></div>
       </>}
