@@ -88,8 +88,6 @@ Deno.serve(async request=>{
 
     if(action==='delete_user'){
       if(targetId===user.id)return reply(403,{error:'You cannot delete your own account.'});
-      if(target.role==='admin'&&!isPrimary)
-        return reply(403,{error:'Only the primary admin can delete other admins.'});
       const {error}=await admin.auth.admin.deleteUser(targetId);
       if(error)throw error;
       // staff_profiles deletes on CASCADE; hotel history is retained without its FK.
