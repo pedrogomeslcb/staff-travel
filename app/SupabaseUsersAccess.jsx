@@ -45,7 +45,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
   useEffect(()=>{void refresh();},[refresh]);
 
   const protectedAccount=person=>person.is_primary_admin||person.user_id===currentUser?.id;
-  const mayDelete=person=>!protectedAccount(person)&&(person.role==='user'||isPrimary);
+  const mayDelete=person=>!protectedAccount(person);
   const mayEditRole=person=>!protectedAccount(person);
   const mayResetPassword=person=>isPrimary&&!person.is_primary_admin;
 
@@ -187,7 +187,7 @@ export default function SupabaseUsersAccess({client,currentUser,onChange}){
       <div>
         <h2 className="font-semibold">Users &amp; access</h2>
         <p className="text-xs text-slate-500">
-          Admins manage users and roles. Only the primary admin can reset passwords or delete other admins.
+          Admins manage users and roles. Only the primary admin can reset passwords.
         </p>
       </div>
       <button className={button} type="button" disabled={loading||busy} onClick={()=>{setError('');void refresh();}}>Refresh</button>
