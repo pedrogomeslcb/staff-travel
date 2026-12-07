@@ -21,7 +21,7 @@ const fieldValue=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)?formatDate(value):valu
 const dayFormat=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'short',year:'numeric'});
 const timeFormat=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const meaningful=value=>typeof value==='string'&&value.trim()&&!/^(not specified|unspecified|n\/a|unknown|—|-)$/i.test(value.trim());
-const dateRange=(first,last)=>[first,last].filter((date,index,dates)=>date&&dates.indexOf(date)===index).map(formatDate).join(' – ');
+const dateRange=(first,last)=>[first,last].filter((date,index,dates)=>date&&dates.indexOf(date)===index).map(date=>formatDate(date)).join(' – ');
 const activityTone=kind=>kind==='hotel_canceled'||kind==='onsite_removed'?'bg-amber-50 text-amber-900':kind==='hotel_deleted'||kind==='user_deleted'?'bg-red-50 text-red-800':kind==='hotel_confirmed'||kind==='hotel_notified'?'bg-emerald-50 text-emerald-800':'bg-slate-100 text-slate-700';
 function groupByDay(events){
   const groups=new Map();
@@ -46,11 +46,12 @@ function AuditRow({event,bookings}){
     <div className="min-w-0 space-y-1.5">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <h3 className={'rounded px-2 py-0.5 text-xs font-semibold '+activityTone(event.kind)}>{activityLabels[event.kind]||event.kind}</h3>
-        <p className="min-w-0 break-words text-xs text-slate-600"><span className="font-medium text-slate-800">{event.actorName}</span>{subject&&<> · For <span className="font-medium text-slate-800">{event.personName}</span></>}</p>
+        <p className="min-w-0 break-words text-xs text-slate-600">By <span className="font-medium text-slate-800">{event.actorName}</span>{subject&&<> · For <span className="font-medium text-slate-800">{event.personName}</span></>}</p>
       </div>
-      {(context.length>0||event.kind==='hotel_canceled'||days.length>0)&&<div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-slate-600">
+      {(context.length>0||event.kind==='hotel_canceled'||days.length>0||hotels.length>0)&&<div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-slate-600">
         {context.length>0&&<span className="break-words">{context.join(' · ')}</span>}
         {days.length>0&&<span>{days.length} {days.length===1?'day':'days'} changed</span>}
+        {hotels.length>0&&<span className="font-medium text-amber-800">{hotels.length} linked hotel {hotels.length===1?'request':'requests'}</span>}
         {event.kind==='hotel_canceled'&&<span className={event.hotelNotificationRequired?'font-medium text-amber-800':''}>{event.hotelNotificationRequired?'Hotel notification required':'No hotel notification required'}</span>}
       </div>}
       {hasDetails&&<details className="text-xs">
